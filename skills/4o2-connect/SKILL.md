@@ -11,7 +11,7 @@ Never ask ordinary end users to paste AI provider API keys. Users approve the ap
 
 ## Discover the live contract
 
-Fetch [llms.md](https://4o2.org/llms.md), with [llms.txt](https://4o2.org/llms.txt) as the fallback, and read the [full integration guide](https://4o2.org/docs/ai-guide.md).
+Fetch [OAuth metadata](https://4o2.org/.well-known/oauth-authorization-server) or [llms.md](https://4o2.org/llms.md) (with [llms.txt](https://4o2.org/llms.txt) as the fallback), read the [sign-in & button guidelines](https://4o2.org/docs/connect.md), and see the [full integration guide](https://4o2.org/docs/ai-guide.md).
 
 ## Connect a browser app
 

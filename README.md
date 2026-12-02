@@ -20,7 +20,8 @@ With Node.js and npm available, `npx` runs the skill CLI directly without a glob
 
 ## Integration guides and live demo
 
-- Machine-readable agent entrypoints: [llms.md](https://4o2.org/llms.md) and [llms.txt](https://4o2.org/llms.txt) (use `llms.txt` if `llms.md` is unavailable).
+- Machine-readable discovery and agent entrypoints: [OAuth Authorization Server Metadata](https://4o2.org/.well-known/oauth-authorization-server), [llms.md](https://4o2.org/llms.md), and [llms.txt](https://4o2.org/llms.txt) (use `llms.txt` if `llms.md` is unavailable).
+- Sign-in & button guidelines: [connect.md](https://4o2.org/docs/connect.md).
 - Full integration guide: [ai-guide.md](https://4o2.org/docs/ai-guide.md) and [4o2-connect SKILL.md](skills/4o2-connect/SKILL.md).
 - Live cross-domain example: [4o2.yulid.org](https://4o2.yulid.org) (a static, backend-free page using Passkey sign-in, PKCE + DPoP, and hosted inference).
 
