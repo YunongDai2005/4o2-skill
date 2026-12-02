@@ -1,6 +1,6 @@
 ---
 name: 4o2-connect
-description: Integrate 4O2 (https://4o2.org) into independent web apps, browser extensions, or scripts — device-based passwordless sign-in alongside a shared base quota for lightweight AI compute.
+description: Integrate 4O2 (https://4o2.org) into independent web apps, browser extensions, or scripts — an unburdened path to device-based passwordless sign-in and a shared base quota for lightweight AI compute.
 ---
 
 # 4O2 Connect

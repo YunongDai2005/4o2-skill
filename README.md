@@ -1,6 +1,6 @@
 # 4O2
 
-4O2 connects independent developers and users, lowering the early barrier to shipping AI features. It provides device-based passwordless sign-in alongside a shared base quota for lightweight AI compute.
+4O2 connects independent developers and users, offering an unburdened path to shipping AI features. It provides device-based passwordless sign-in alongside a shared base quota for lightweight AI compute.
 
 This is the public developer and Agent Skill repository for [4O2](https://4o2.org).
 
