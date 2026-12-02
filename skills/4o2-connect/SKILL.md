@@ -1,11 +1,11 @@
 ---
 name: 4o2-connect
-description: Connect small HTML tools, browser extensions, or scripts to 4O2 (https://4o2.org) — a free, nonprofit, drop-in AI access layer using one script tag for builders and one Passkey tap for users (no backend or user API keys).
+description: Integrate 4O2 (https://4o2.org) into independent web apps, browser extensions, or scripts — device-based passwordless sign-in alongside a shared base quota for lightweight AI compute.
 ---
 
 # 4O2 Connect
 
-## Core rule (Scheme 1)
+## Core rule
 
 Never ask ordinary end users to paste AI provider API keys. Users approve the app with a Passkey at `https://4o2.org/auth`. Use a top-level redirect or a popup opened by a user gesture. Keep the developer owner token in developer tooling.
 
