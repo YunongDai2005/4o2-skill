@@ -1,0 +1,252 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>4O2 Passkey demo</title>
+  <style>
+    body { font: 1rem/1.55 system-ui, sans-serif; max-width: 42rem; margin: 2rem auto; padding: 0 1rem; }
+    label { display: block; margin-block: .75rem; }
+    input, textarea, button, select { font: inherit; }
+    input, textarea { display: block; box-sizing: border-box; width: 100%; }
+    pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>4O2 Passkey demo</h1>
+    <p>Serve this file over HTTPS or on localhost. Follow the <a href="https://4o2.org/docs/ai-guide.md">integration guide</a> to register its origin, the exact callback URL below, and a hosted slot. Then enter the IDs returned by registration.</p>
+    <pre id="callback-url"></pre>
+
+    <form id="connect">
+      <fieldset id="app-settings" disabled>
+        <legend>App setup</legend>
+        <label>App ID <input id="app-id" required autocomplete="off" spellcheck="false"></label>
+        <label>Hosted slot ID <input id="slot-id" required autocomplete="off" spellcheck="false"></label>
+        <p>Approve sample inference with a Passkey. No email, password, or API key needed.</p>
+        <button>Continue with 4O2</button>
+      </fieldset>
+    </form>
+    <p id="connection-status" role="status"></p>
+
+    <form id="inference">
+      <fieldset id="inference-controls" disabled>
+        <legend>Hosted inference</legend>
+        <label>Sample input <textarea id="input" rows="3" required>Give this sample a short title: A paper boat crosses a puddle.</textarea></label>
+        <p>Keep secrets and sensitive personal data out of inference requests.</p>
+        <button>Run the hosted slot</button>
+      </fieldset>
+    </form>
+    <pre id="result" role="status"></pre>
+
+    <form id="feedback">
+      <fieldset id="feedback-controls" disabled>
+        <legend>Feedback</legend>
+        <label>Rating (1–5)
+          <select id="rating">
+            <option>1</option><option>2</option><option>3</option><option>4</option><option selected>5</option>
+          </select>
+        </label>
+        <button>Send rating</button>
+      </fieldset>
+    </form>
+    <p id="feedback-status" role="status"></p>
+  </main>
+
+  <script src="https://4o2.org/4o2.js"></script>
+  <script>
+    const callback = new URL(location.href);
+    const params = new URLSearchParams(callback.search);
+    callback.search = '';
+    callback.hash = '';
+    const redirectUri = callback.href;
+
+    const transactionKey = '4o2-demo:pending-auth';
+    const appIdInput = document.querySelector('#app-id');
+    const slotIdInput = document.querySelector('#slot-id');
+    const appSettings = document.querySelector('#app-settings');
+    const connectionStatus = document.querySelector('#connection-status');
+    const inferenceControls = document.querySelector('#inference-controls');
+    const feedbackControls = document.querySelector('#feedback-controls');
+    const result = document.querySelector('#result');
+    const feedbackStatus = document.querySelector('#feedback-status');
+    let connection;
+
+    async function withKeyStore(mode, useStore) {
+      // IndexedDB can store CryptoKey objects without exporting the private key.
+      const database = await new Promise((resolve, reject) => {
+        const request = indexedDB.open('4o2-passkey-demo', 1);
+        request.onupgradeneeded = () => request.result.createObjectStore('dpop-keys');
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+      });
+      try {
+        return await new Promise((resolve, reject) => {
+          const transaction = database.transaction('dpop-keys', mode);
+          const request = useStore(transaction.objectStore('dpop-keys'));
+          transaction.oncomplete = () => resolve(request.result);
+          transaction.onabort = () => reject(transaction.error);
+        });
+      } finally {
+        database.close();
+      }
+    }
+
+    async function finishAuthorization() {
+      const saved = JSON.parse(sessionStorage.getItem(transactionKey) ?? 'null');
+      const states = params.getAll('state');
+      if (!saved || states.length !== 1 || states[0] !== saved.state) {
+        throw new Error('The callback state did not match. Start a new sign-in from this tab.');
+      }
+
+      // Consume the transaction only after verifying state. Take the key once.
+      sessionStorage.removeItem(transactionKey);
+      const keyPair = await withKeyStore('readwrite', (store) => {
+        const request = store.get(saved.state);
+        store.delete(saved.state);
+        return request;
+      });
+      appIdInput.value = saved.appId;
+      slotIdInput.value = saved.slotId;
+
+      if (params.has('error')) throw new Error('Authorization was declined or could not be completed.');
+      const codes = params.getAll('code');
+      if (codes.length !== 1 || !codes[0] || !keyPair) {
+        throw new Error('The authorization code or signing key is missing. Start a new sign-in.');
+      }
+
+      const client = O4O2.connect({ appId: saved.appId });
+      const signer = await client.createDpopSigner(keyPair);
+      const grant = await client.exchangeCode({
+        code: codes[0],
+        codeVerifier: saved.codeVerifier,
+        redirectUri,
+        dpopJkt: signer.jkt,
+      });
+      if (typeof grant.access_token !== 'string' || !grant.access_token || grant.scope !== 'openid invoke' ||
+          !Number.isFinite(grant.expires_in) || grant.expires_in <= 0) {
+        throw new Error('4O2 did not return a usable inference grant.');
+      }
+
+      // Keep the grant and the restored signer in memory for this page visit.
+      connection = {
+        client,
+        slotId: saved.slotId,
+        signer,
+        grantToken: grant.access_token,
+        expiresAt: Date.now() + grant.expires_in * 1000,
+      };
+      connectionStatus.textContent = 'Connected. You can run the hosted slot.';
+      inferenceControls.disabled = false;
+      feedbackControls.disabled = false;
+    }
+
+    async function initialize() {
+      const isCallback = ['code', 'state', 'error'].some((key) => params.has(key));
+      if (isCallback) history.replaceState(null, '', redirectUri);
+      document.querySelector('#callback-url').textContent = redirectUri;
+
+      if (window.top !== window.self || !window.isSecureContext || !window.crypto?.subtle) {
+        connectionStatus.textContent = 'Open this page directly over HTTPS or on localhost to use Passkeys.';
+        return;
+      }
+      if (!window.O4O2) {
+        connectionStatus.textContent = 'Could not load the 4O2 SDK. Check your connection and reload.';
+        return;
+      }
+      try {
+        if (isCallback) {
+          connectionStatus.textContent = 'Completing sign-in…';
+          await finishAuthorization();
+        }
+      } catch (error) {
+        connectionStatus.textContent = `Sign-in failed. ${error.message} You can try again.`;
+      } finally {
+        appSettings.disabled = false;
+      }
+    }
+
+    document.querySelector('#connect').addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const appId = appIdInput.value.trim();
+      const slotId = slotIdInput.value.trim();
+      if (!appId || !slotId) {
+        connectionStatus.textContent = 'Enter both registered IDs.';
+        return;
+      }
+
+      appSettings.disabled = true;
+      connectionStatus.textContent = 'Opening 4O2…';
+      let state;
+      try {
+        const previous = JSON.parse(sessionStorage.getItem(transactionKey) ?? 'null');
+        if (previous) {
+          await withKeyStore('readwrite', (store) => store.delete(previous.state));
+          sessionStorage.removeItem(transactionKey);
+        }
+        const client = O4O2.connect({ appId });
+        const { codeVerifier, codeChallenge } = await client.createPkceChallenge();
+        const signer = await client.createDpopSigner();
+        state = crypto.randomUUID();
+        const url = client.authorizeUrl({
+          redirectUri,
+          codeChallenge,
+          state,
+          dpopJkt: signer.jkt,
+          scope: 'openid invoke',
+        });
+        sessionStorage.setItem(transactionKey, JSON.stringify({ appId, slotId, codeVerifier, state }));
+        await withKeyStore('readwrite', (store) => store.put(signer.keyPair, state));
+        location.assign(url);
+      } catch (error) {
+        if (state) sessionStorage.removeItem(transactionKey);
+        connectionStatus.textContent = `Could not start sign-in. ${error.message}`;
+        appSettings.disabled = false;
+      }
+    });
+
+    document.querySelector('#inference').addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const input = document.querySelector('#input').value.trim();
+      if (!input || !connection) return;
+      const { client, slotId, grantToken, signer, expiresAt } = connection;
+      inferenceControls.disabled = true;
+      result.textContent = 'Running…';
+      try {
+        if (Date.now() >= expiresAt) throw new Error('The grant has expired.');
+        const output = await client.run(slotId, { input }, { grantToken, dpopSigner: signer.sign });
+        result.textContent = JSON.stringify(output, null, 2);
+      } catch (error) {
+        result.textContent = error.message;
+        if (error.status === 401 || Date.now() >= expiresAt) {
+          connection = undefined;
+          feedbackControls.disabled = true;
+          connectionStatus.textContent = 'Continue with 4O2 again to get a fresh grant.';
+        }
+      } finally {
+        inferenceControls.disabled = !connection;
+      }
+    });
+
+    document.querySelector('#feedback').addEventListener('submit', async (event) => {
+      event.preventDefault();
+      if (!connection) return;
+      const { client, slotId } = connection;
+      const rating = Number(document.querySelector('#rating').value);
+      feedbackControls.disabled = true;
+      feedbackStatus.textContent = 'Sending rating…';
+      try {
+        await client.feedback({ slotId, kind: 'rating_submitted', detail: { rating } });
+        feedbackStatus.textContent = 'Rating sent.';
+      } catch (error) {
+        feedbackStatus.textContent = `Could not send rating. ${error.message}`;
+      } finally {
+        feedbackControls.disabled = !connection;
+      }
+    });
+
+    initialize();
+  </script>
+</body>
+</html>

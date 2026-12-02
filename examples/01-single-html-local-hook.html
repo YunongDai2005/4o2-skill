@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>4O2 local hook</title>
+</head>
+<body>
+  <main>
+    <h1>4O2 local hook</h1>
+    <p>The SDK loads from 4O2. The word count runs in your browser.</p>
+    <form id="demo">
+      <label for="sample">Sample text</label>
+      <input id="sample" value="A paper boat floats." required>
+      <button>Count words locally</button>
+    </form>
+    <pre id="result" role="status"></pre>
+  </main>
+
+  <script src="https://4o2.org/4o2.js"></script>
+  <script>
+    const form = document.querySelector('#demo');
+    const sample = document.querySelector('#sample');
+    const result = document.querySelector('#result');
+
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      try {
+        if (!window.O4O2) throw new Error('Could not load the 4O2 SDK. Check your connection and reload.');
+        const client = O4O2.connect({ appId: 'local-demo', maxTier: 't1-lite' });
+        const output = await client.run('count-words', { text: sample.value.trim() }, {
+          preferLocal: (_slot, { text }) => ({ wordCount: text.match(/\S+/g)?.length ?? 0 }),
+        });
+        result.textContent = JSON.stringify(output, null, 2);
+      } catch (error) {
+        result.textContent = error.message;
+      }
+    });
+  </script>
+</body>
+</html>
