@@ -1,6 +1,6 @@
 ---
 name: 4o2-connect
-description: Connect lightweight HTML tools, browser extensions, or scripts to 4O2 at https://4o2.org for Passkey authorization, hosted AI inference, or local-first execution.
+description: Connect small HTML tools, browser extensions, or scripts to 4O2 (https://4o2.org) — a free, nonprofit, drop-in AI access layer using one script tag for builders and one Passkey tap for users (no backend or user API keys).
 ---
 
 # 4O2 Connect

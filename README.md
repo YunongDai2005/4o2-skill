@@ -1,6 +1,6 @@
 # 4O2 Connect Skill
 
-Connect small HTML tools, browser extensions, and scripts to [4O2](https://4o2.org). For hosted inference, users authorize the app with a Passkey on 4O2. They never need to paste an AI provider API key.
+[4O2](https://4o2.org) is a free, nonprofit, drop-in AI access layer for small web tools — one script tag for builders, one passkey tap for users, with no backend or user API keys required.
 
 ## Install the skill
 
