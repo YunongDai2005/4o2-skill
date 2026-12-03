@@ -40,7 +40,7 @@ With Node.js and npm available, `npx` runs the skill CLI directly without a glob
 
 ## Sign-in button standard
 
-The live **Sign in with 4O2** system specifies pure neutral monochrome Light, Dark, Neutral, and Auto buttons (`O4O2.renderButton()` in `4o2.js`/`4o2.mjs`, [`4o2-button.css`](https://4o2.org/4o2-button.css)), Tier 4 host-adaptive triggers, and an [interactive configurator](https://4o2.yulid.org/#configurator). See [connect.md](https://4o2.org/docs/connect.md) and the [button standard reference](skills/4o2-connect/references/button-adaptation-roadmap.md).
+The live **Sign in with 4O2** system specifies pure neutral monochrome Light, Dark, Neutral, and Auto buttons paired with the official `≤` monolith mark ([`4o2-mark.svg`](https://4o2.org/4o2-mark.svg)), `O4O2.renderButton()` in `4o2.js`/`4o2.mjs`, [`4o2-button.css`](https://4o2.org/4o2-button.css), Tier 4 host-adaptive triggers, and an [interactive configurator](https://4o2.yulid.org/#configurator). See [connect.md](https://4o2.org/docs/connect.md) and the [button standard reference](skills/4o2-connect/references/button-adaptation-roadmap.md).
 
 ## License
 
