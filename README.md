@@ -1,66 +1,56 @@
-# 4O2
+# Update your BYOK · 4O2
 
-4O2 is an open, non-commercial gateway connecting independent developers and users, offering an unburdened path to shipping AI features. It replaces raw BYOK ("paste your API key") with device-based passwordless sign-in and a free shared base quota for lightweight AI compute.
+Let people sign in and run AI in your software without pasting an API key. Free, open, and non-commercial.
 
-This is the public developer and Agent Skill repository for [4O2](https://4o2.org).
+This repository contains the public **4o2-connect** agent skill and runnable examples. The shared pool pays for bounded tasks such as summarizing one note or translating a selection. Your static app can ship without an auth server or billing proxy. [Try a note in the live demo](https://4o2.yulid.org/) · [View current capacity](https://4o2.org/pool)
 
-## 5-Line Quickstart
+## Run once on localhost
 
-Register your app and task slot in your browser with a Passkey at [`https://4o2.org/dev`](https://4o2.org/dev) (or via `POST /v1/dev/apps` — set `"allow_localhost": true` so one `app_id` works on both localhost and production, and omit any `/callback` route when using the centered popup SDK), then add `4o2.js` to your page. The SDK automatically handles PKCE `S256`, ES256 DPoP signing, popup/modal consent, and token exchange:
+Serve the examples with `python3 -m http.server 8000 --bind 127.0.0.1` from the repository root and open the [quickstart](http://127.0.0.1:8000/examples/00-five-line-quickstart.html). Leave both ID fields empty. The first hosted click provisions the development app and task and opens passkey sign-in. A local preview works before sign-in.
 
-```html
-<div id="o4o2-btn"></div>
-<script src="https://4o2.org/4o2.js"></script>
-<script>
-  const ai = O4O2.connect({ appId: "YOUR_APP_ID" });
-  ai.renderButton("#o4o2-btn", {
-    onAuthorize: async () => {
-      const result = await ai.run("YOUR_SLOT_ID", "Summarize this sample.");
-      console.log(result.outputJson ?? result.outputText);
-    },
-  });
-</script>
+```js
+// Load https://4o2.org/4o2.js in the page.
+const ai = O4O2.connect();
+button.onclick = async () => {
+  const result = await ai.run(note.value, { autoAuthorize: true });
+  summary.textContent = result.outputText;
+};
 ```
 
-## What 4O2 provides
+To publish, paste your site or public GitHub URL into [Register](https://4o2.org/register), or send it to `POST /v1/dev/analyze` from private developer tooling. Review the inferred instructions. On your production origin use `O4O2.connect({appId})` and `ai.run(slotId, input, options)`. The CLI can generate `4o2.public.json` for the same integration. [Setup CLI](https://4o2.org/tools/setup.mjs) · [Setup guide](https://4o2.org/docs/setup.md)
 
-- **Device-based passwordless sign-in**: Users authenticate with a device Passkey (Face ID, Touch ID, or device unlock) with no email, phone number, or password required upfront, and can link multiple devices under one account via cross-device QR or single-use pairing codes at [`https://4o2.org/connections`](https://4o2.org/connections) (account linking only, with no personal profile sync).
-- **Shared base quota for lightweight AI compute**: Independent software can call hosted lightweight AI capabilities without building a custom auth or proxy backend from day one.
-- **Browser SDK and Agent Skill**: Drop in [`4o2.js`](https://4o2.org/4o2.js) / [`4o2.mjs`](https://4o2.org/4o2.mjs), or install this skill so coding agents can integrate 4O2 directly.
+## Pick your platform
 
-## Install the skill
+| Platform | What the complete recipe includes |
+| --- | --- |
+| Static web / React / Vite | Chrome Summarizer via `preferLocal`, explicit cloud opt-in, popup cancellation and an optional personal-key button on 429. |
+| Chrome extension / Manifest V3 | Packaged scripts, extension CSP, `chrome.identity.launchWebAuthFlow` and a persistent editor for the callback. |
+| iOS / macOS SwiftUI | `ASWebAuthenticationSession`, CryptoKit P-256, PKCE S256, a device-bound token and a signed request. |
+| Tauri / Electron / bounded CLI | System browser, ephemeral loopback listener, callback state, timeout and cleanup. |
+
+[Four complete integration recipes](https://4o2.org/llms-full.txt) · [Focused machine-readable index](https://4o2.org/llms.txt) · [Markdown copy](https://4o2.org/llms.md)
+
+## Privacy and fallback
+
+4O2 routes end-user input in memory. Gateway records and logs contain no inference prompts, images, completions or IP addresses. OpenAI and Google Gemini requests include upstream `store: false` so these calls do not create stored dashboard transcripts for supply-key holders. Provider abuse-monitoring policies still apply. Each app sees its own pairwise `sub`. Sign-in requests no email, phone or avatar. Feedback uses bounded ratings and categories. [Gateway health](https://4o2.org/health) · [OpenAI data controls](https://developers.openai.com/api/docs/guides/your-data) · [Gemini API logging](https://ai.google.dev/gemini-api/docs/logs-datasets)
+
+Keep the draft if the user cancels. Each grant has a default 60,000-unit rolling hour including in-flight reservations. On `429 grant_hourly_budget`, show `Retry-After` and offer a local preview or later retry. If you support personal BYOK, make it a separate user action that sends the key directly to their provider and bills their account. Only the public app and slot IDs belong in the client. [BYOK migration](https://4o2.org/docs/alternatives-to-byok.md)
+
+## Install the agent skill
 
 ```sh
 npx skills add YunongDai2005/4o2-skill
 ```
 
-With Node.js and npm available, `npx` runs the skill CLI directly without a global installation.
-
-## Integration guides and live demo
-
-- Machine-readable agent entrypoints: [llms.md](https://4o2.org/llms.md) and [llms.txt](https://4o2.org/llms.txt) (use `llms.txt` if `llms.md` is unavailable).
-- Alternatives comparison: [Alternatives to raw BYOK](https://4o2.org/docs/alternatives-to-byok.md).
-- Full integration guide: [ai-guide.md](https://4o2.org/docs/ai-guide.md), [connect.md](https://4o2.org/docs/connect.md), and [4o2-connect SKILL.md](skills/4o2-connect/SKILL.md).
-- Live cross-domain example: [4o2.yulid.org](https://4o2.yulid.org) (a static, backend-free page using Passkey sign-in, PKCE + DPoP, and hosted inference).
+[Skill instructions](skills/4o2-connect/SKILL.md) · [API guide](https://4o2.org/docs/ai-guide.md) · [Button guidelines](https://4o2.org/docs/connect.md) · [Button adaptation roadmap](skills/4o2-connect/references/button-adaptation-roadmap.md)
 
 ## Runnable examples
 
-| Example | How to run |
+| File | Exercise |
 | --- | --- |
-| [5-line managed quickstart](examples/00-five-line-quickstart.html) | Serve over `http://localhost:8000` (or HTTPS), register `<origin>/callback`, and enter your `appId` and `slotId` (includes a local preview button). |
-| [Single HTML file with a local hook](examples/01-single-html-local-hook.html) | Open the file in a browser with network access to load the SDK. The sample runs locally. |
-| [Passkey, PKCE, and DPoP (manual flow)](examples/02-passkey-pkce-dpop.html) | From the repo root, run `python3 -m http.server 8000 --bind localhost`. Open `http://localhost:8000/examples/02-passkey-pkce-dpop.html`, register that origin and exact callback URL, then enter the returned app and slot IDs. |
-| [Node API and MCP](examples/03-node-api-and-mcp.mjs) | Run `node examples/03-node-api-and-mcp.mjs` with Node.js 22 or newer. Set `O4O2_OWNER_TOKEN` in the process environment to also list your apps over MCP. |
+| [Managed quickstart](examples/00-five-line-quickstart.html) | Run with zero IDs on localhost, or supply production IDs. Compare a hosted summary with a device-only preview. |
+| [Local hook](examples/01-single-html-local-hook.html) | Count words on the device using `preferLocal`. |
+| [Manual PKCE and DPoP](examples/02-passkey-pkce-dpop.html) | Register the exact callback URL displayed in the page. Inspect one redirect, signed inference and numeric feedback submission. |
+| [Node API and MCP](examples/03-node-api-and-mcp.mjs) | Run `node examples/03-node-api-and-mcp.mjs` with Node 22+. A private `O4O2_OWNER_TOKEN` enables the optional owner-only MCP call. |
 
-## Scope and privacy
-
-- **Designed for lightweight compute**: 4O2 focuses on lightweight AI tasks inside independent software, not heavy subscription-grade chat or bulk workloads.
-- **Privacy by default**: 4O2 does not ask users for emails, phone numbers, or passwords during sign-in, retains no inference prompts, images, or model responses, and assigns each app an isolated pairwise subject identifier (`sub`). Inference payloads are forwarded over HTTPS to upstream AI providers under their respective policies — keep secrets and sensitive personal data out of inference requests.
-
-## Sign-in button roadmap
-
-See the [Connect & button guidelines](https://4o2.org/docs/connect.md) and [button adaptation roadmap](skills/4o2-connect/references/button-adaptation-roadmap.md).
-
-## License
-
-[MIT](LICENSE)
+[MIT license](LICENSE)

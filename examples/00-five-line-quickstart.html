@@ -2,49 +2,48 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>4O2 — 5-Line Quickstart</title>
-<body style="font-family: system-ui, sans-serif; max-width: 40rem; margin: 3rem auto; padding: 0 1rem; line-height: 1.6;">
-  <h1>4O2 5-Line Quickstart</h1>
-  <p>Enter your registered <code>appId</code> and <code>slotId</code>, or run locally without registering.</p>
-
-  <label>App ID <input id="app-id" placeholder="YOUR_APP_ID" style="width: 100%; margin: .25rem 0 .75rem;"></label>
-  <label>Slot ID <input id="slot-id" placeholder="YOUR_SLOT_ID" style="width: 100%; margin: .25rem 0 .75rem;"></label>
-  <textarea id="input" rows="3" style="width: 100%; margin-bottom: .75rem;">Summarize how 4O2 simplifies lightweight AI integration for static web tools.</textarea>
-
-  <div id="o4o2-btn" style="margin-bottom: .75rem;"></div>
-  <button id="local-btn" type="button">Preview local hook (no auth)</button>
-  <pre id="output" style="margin-top: 1rem; white-space: pre-wrap;"></pre>
-
+<title>Summarize a note · 4O2 quickstart</title>
+<body style="font: 1rem/1.6 system-ui,sans-serif; max-width: 40rem; margin: 3rem auto; padding: 0 1rem">
+  <h1>Summarize a note</h1>
+  <p>On localhost, leave the IDs empty. A hosted summary uses the shared pool. The preview stays on this device.</p>
+  <label>App ID <input id="app" placeholder="Optional on localhost"></label>
+  <label>Task ID <input id="slot" placeholder="Optional on localhost"></label>
+  <p><label>Your note<br><textarea id="note" rows="4" maxlength="12000">The reading room closes at eight on Thursdays. The other days it closes at six.</textarea></label></p>
+  <button id="run">Summarize with 4O2</button>
+  <button id="preview">Preview first sentence on device</button>
+  <p id="output" role="status"></p>
+  <p id="alternative" hidden>For an optional personal-provider path in your project, see the <a href="https://4o2.org/llms-full.txt">web BYOK recipe</a>.</p>
   <script src="https://4o2.org/4o2.js"></script>
   <script>
-    const out = document.querySelector("#output");
-    const appIdEl = document.querySelector("#app-id");
-    const slotIdEl = document.querySelector("#slot-id");
-    const inputEl = document.querySelector("#input");
-
-    function mountButton() {
-      const appId = appIdEl.value.trim() || "local-demo";
-      const ai = O4O2.connect({ appId });
-      ai.renderButton("#o4o2-btn", {
-        onAuthorize: async () => {
-          out.textContent = "Running…";
-          const res = await ai.run(slotIdEl.value.trim(), inputEl.value.trim());
-          out.textContent = JSON.stringify(res, null, 2);
-        },
-        onError: err => { out.textContent = err.message; },
-      });
-    }
-
-    document.querySelector("#local-btn").onclick = async () => {
-      const ai = O4O2.connect({ appId: "local-demo" });
-      const res = await ai.run("demo", inputEl.value.trim(), {
-        preferLocal: (_slot, text) => ({ localPreview: text.slice(0, 60), length: text.length }),
-      });
-      out.textContent = JSON.stringify(res, null, 2);
+    const el = id => document.getElementById(id);
+    let client, lastId;
+    el("run").onclick = async () => {
+      const appId = el("app").value.trim(), slotId = el("slot").value.trim(), text = el("note").value.trim();
+      if (!text) { el("note").focus(); return; }
+      el("run").disabled = el("preview").disabled = true;
+      el("alternative").hidden = true;
+      try {
+        if (Boolean(appId) !== Boolean(slotId)) throw new Error("Supply both public IDs or leave both empty on localhost.");
+        if (!client || lastId !== appId) {
+          client = appId ? O4O2.connect({ appId }) : O4O2.connect();
+          lastId = appId;
+        }
+        const options = { autoAuthorize: true };
+        const r = await (slotId ? client.run(slotId, text, options) : client.run(text, options));
+        el("output").textContent = r.outputJson?.summary ?? r.outputText;
+      } catch (error) {
+        if (error.code === "access_denied") el("output").textContent = "Canceled. Your note is still here.";
+        else if (error.status === 429) {
+          el("output").textContent = "Shared capacity is busy. " + (error.retryAfterSeconds ?
+            "Retry in " + error.retryAfterSeconds + " seconds, or preview on this device." : "Try later or preview on this device.");
+          el("alternative").hidden = false;
+        } else el("output").textContent = error.message;
+      } finally { el("run").disabled = el("preview").disabled = false; }
     };
-
-    appIdEl.addEventListener("change", mountButton);
-    mountButton();
+    el("preview").onclick = () => {
+      const text = el("note").value.trim();
+      el("output").textContent = text.split(/(?<=[.!?。！？])/u)[0] || "Enter a note first.";
+    };
   </script>
 </body>
 </html>

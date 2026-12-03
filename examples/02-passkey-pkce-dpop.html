@@ -110,7 +110,8 @@
       appIdInput.value = saved.appId;
       slotIdInput.value = saved.slotId;
 
-      if (params.has('error')) throw new Error('Authorization was declined or could not be completed.');
+      if (params.get('error') === 'access_denied') { connectionStatus.textContent = 'Sign-in canceled.'; return; }
+      if (params.has('error')) throw new Error('Authorization could not be completed.');
       const codes = params.getAll('code');
       if (codes.length !== 1 || !codes[0] || !keyPair) {
         throw new Error('The authorization code or signing key is missing. Start a new sign-in.');
@@ -218,7 +219,8 @@
         const output = await client.run(slotId, { input }, { grantToken, dpopSigner: signer.sign });
         result.textContent = JSON.stringify(output, null, 2);
       } catch (error) {
-        result.textContent = error.message;
+        result.textContent = error.status === 429 ? 'Shared capacity is busy. ' + (error.retryAfterSeconds ?
+          'Retry in ' + error.retryAfterSeconds + ' seconds.' : 'Try again later.') : error.message;
         if (error.status === 401 || Date.now() >= expiresAt) {
           connection = undefined;
           feedbackControls.disabled = true;
