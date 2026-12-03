@@ -38,9 +38,9 @@ With Node.js and npm available, `npx` runs the skill CLI directly without a glob
 - **Designed for lightweight compute**: 4O2 focuses on lightweight AI tasks inside independent software, not heavy subscription-grade chat or bulk workloads.
 - **Privacy by default**: 4O2 does not ask users for emails, phone numbers, or passwords during sign-in, retains no inference prompts, images, or model responses, and assigns each app an isolated pairwise subject identifier (`sub`). Inference payloads are forwarded over HTTPS to upstream AI providers under their respective policies — keep secrets and sensitive personal data out of inference requests.
 
-## Sign-in button roadmap
+## Sign-in button standard
 
-The planned **Continue with 4O2** bar will adapt to the host app's sign-in controls and visual style. See the [button adaptation roadmap](skills/4o2-connect/references/button-adaptation-roadmap.md).
+The live **Sign in with 4O2** system supports three neutral button themes (`light`, `dark`, `neutral`) plus `auto` with 4O2 ink-green accents, `O4O2.renderButton()` in `4o2.js`/`4o2.mjs`, [`4o2-button.css`](https://4o2.org/4o2-button.css), and Tier 4 host-adaptive triggers. See [connect.md](https://4o2.org/docs/connect.md) and the [button standard reference](skills/4o2-connect/references/button-adaptation-roadmap.md).
 
 ## License
 
