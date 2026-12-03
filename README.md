@@ -6,7 +6,7 @@ This is the public developer and Agent Skill repository for [4O2](https://4o2.or
 
 ## 5-Line Quickstart
 
-Register your app and task slot (`POST /v1/dev/apps` and `POST /v1/dev/apps/:appId/slots`), then add `4o2.js` to your page. The SDK automatically handles PKCE `S256`, ES256 DPoP signing, modal/popup consent, and token exchange:
+Register your app and task slot in your browser with a Passkey at [`https://4o2.org/dev`](https://4o2.org/dev) (or via `POST /v1/dev/apps` — set `"allow_localhost": true` so one `app_id` works on both localhost and production, and omit any `/callback` route when using the centered popup SDK), then add `4o2.js` to your page. The SDK automatically handles PKCE `S256`, ES256 DPoP signing, popup/modal consent, and token exchange:
 
 ```html
 <div id="o4o2-btn"></div>
@@ -24,7 +24,7 @@ Register your app and task slot (`POST /v1/dev/apps` and `POST /v1/dev/apps/:app
 
 ## What 4O2 provides
 
-- **Device-based passwordless sign-in**: Users authenticate with a device Passkey (Face ID, Touch ID, or device unlock) with no email, phone number, or password required upfront.
+- **Device-based passwordless sign-in**: Users authenticate with a device Passkey (Face ID, Touch ID, or device unlock) with no email, phone number, or password required upfront, and can link multiple devices under one account via cross-device QR or single-use pairing codes at [`https://4o2.org/connections`](https://4o2.org/connections) (account linking only, with no personal profile sync).
 - **Shared base quota for lightweight AI compute**: Independent software can call hosted lightweight AI capabilities without building a custom auth or proxy backend from day one.
 - **Browser SDK and Agent Skill**: Drop in [`4o2.js`](https://4o2.org/4o2.js) / [`4o2.mjs`](https://4o2.org/4o2.mjs), or install this skill so coding agents can integrate 4O2 directly.
 

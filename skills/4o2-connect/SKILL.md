@@ -15,16 +15,17 @@ Fetch [llms.md](https://4o2.org/llms.md) (fallback: [llms.txt](https://4o2.org/l
 
 ## Step 1 — Register the app & task slot (once)
 
-1. Register an app (`POST https://4o2.org/v1/dev/apps`):
+1. Register an app in your browser with a Passkey at [`https://4o2.org/dev`](https://4o2.org/dev) or via `POST https://4o2.org/v1/dev/apps`:
    ```json
    {
      "name": "My Tool",
      "origin": "https://tool.example",
+     "allow_localhost": true,
      "redirect_uris": ["https://tool.example/callback"]
    }
    ```
-   - Use an HTTPS origin without a path/trailing slash, or `http://localhost:<port>` / `http://127.0.0.1:<port>` for local dev.
-   - Save the returned `app_id` and private `owner_token` (returned once).
+   - Use an HTTPS origin without a path/trailing slash, or `http://localhost:<port>` / `http://127.0.0.1:<port>` for local dev. Setting `"allow_localhost": true` lets the same `app_id` work across both local dev and production, and using the default centered popup SDK requires no `/callback` page route.
+   - When registering via CLI/API, save the returned `app_id` and private `owner_token` (returned once). Passkey-created apps on `/dev` can be managed directly in the browser with your Passkey.
 
 2. Register a hosted task slot (`POST https://4o2.org/v1/dev/apps/:appId/slots` with `Authorization: Bearer <owner_token>`):
    ```json
@@ -64,6 +65,7 @@ Load [`https://4o2.org/4o2.js`](https://4o2.org/4o2.js) (or ES module [`https://
 ```
 
 - **Imperative flow**: Call `await ai.authorize()` from any user click handler, then call `await ai.run(slotId, payload)` — `run()` automatically attaches the cached grant and fresh ES256 DPoP proof. Use `ai.getSession()` to inspect the active session or `ai.signOut()` to clear it.
+- **Multi-device account linking & revocation**: Users can link additional devices (via cross-device QR or single-use pairing code) and revoke any app grant at [`https://4o2.org/connections`](https://4o2.org/connections).
 - **Local-first fallback (`preferLocal`)**: Pass `preferLocal: (slot, input) => ...` to `ai.run(...)`; returning `undefined` falls through to hosted `/v1/run`.
 - **Error recovery**: On `401`, `ai.run()` automatically clears the stale session so the next `authorize()` / `run(..., { autoAuthorize: true })` re-prompts cleanly. On `429`, respect `Retry-After` or fall back locally.
 

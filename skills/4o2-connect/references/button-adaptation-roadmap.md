@@ -9,7 +9,7 @@ The live **Sign in with 4O2** specification at [`https://4o2.org/docs/connect.md
 - **Neutral monochrome surfaces**: Light (`#FFFFFF` / `#747775`), Dark (`#131314` / `#8E918F`), Neutral (`#F2F2F2`), or Auto; uniform `500` label text (`#1F1F1F` / `#E3E3E3`, contrast ≥ 4.5:1) with no colored `"4O2"` wordmark.
 - **Equal prominence & above-the-fold placement**: Display at least as large and prominent as sibling sign-in buttons without requiring scroll.
 - **Minimum size & margin**: `min-height: 30px` (`40px`–`44px` recommended), `min-width: 140px` for standard buttons, outer margin ≥ `1/10` of button height (`≥ 4px` at `40px`), single-line ellipsis truncation.
-- **Privacy & incremental auth**: Delay sign-in until value is clear; request `scope: "openid"` first and upgrade to `"openid invoke"` on demand; never ask for emails, passwords, or API keys; never run Passkey ceremonies inside an iframe.
+- **Privacy & incremental auth**: Delay sign-in until value is clear; request `scope: "openid"` first and upgrade to `"openid invoke"` on demand; never ask for emails, passwords, or API keys; prefer the centered first-party popup at `https://4o2.org/auth` so returning passkeys are recognized across sites without creating duplicate accounts (`mode: "direct"` automatically opens the popup on first visits and Safari/iOS).
 
 ## Allowed host customizations
 
