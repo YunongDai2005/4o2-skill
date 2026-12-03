@@ -1,35 +1,20 @@
 # Sign in with 4O2 Button Standard
 
-The live **Sign in with 4O2** specification at [`https://4o2.org/docs/connect.md`](https://4o2.org/docs/connect.md) defines four implementation tiers paired with [`https://4o2.org/4o2-button.css`](https://4o2.org/4o2-button.css), the official `≤` emblem [`https://4o2.org/4o2-mark.svg`](https://4o2.org/4o2-mark.svg), and `O4O2.renderButton()` in [`4o2.js`](https://4o2.org/4o2.js) / [`4o2.mjs`](https://4o2.org/4o2.mjs). Interactive preview and snippet generator: [`https://4o2.yulid.org/#configurator`](https://4o2.yulid.org/#configurator).
+The live **Sign in with 4O2** specification at [`https://4o2.org/docs/connect.md`](https://4o2.org/docs/connect.md) pairs shared cross-platform guardrails with host-UI alignment controls via [`https://4o2.org/4o2-button.css`](https://4o2.org/4o2-button.css), the official `≤` emblem [`https://4o2.org/4o2-mark.svg`](https://4o2.org/4o2-mark.svg), and `O4O2.renderButton()` in [`4o2.js`](https://4o2.org/4o2.js) / [`4o2.mjs`](https://4o2.org/4o2.mjs). Interactive preview and snippet generator: [`https://4o2.yulid.org/#configurator`](https://4o2.yulid.org/#configurator).
 
-## Four implementation tiers
+## Fixed requirements (do not change)
 
-1. **Tier 1 (Recommended) — Browser SDK (`O4O2.renderButton`)**: Renders a standard or icon-only `<button type="button" class="o4o2-btn ...">` containing `.o4o2-btn__state`, `.o4o2-btn__mark`, and `.o4o2-btn__label`, and links `/4o2-button.css` once unless `injectStylesheet: false` is passed.
-2. **Tier 2 — HTML button + official stylesheet**: Link `https://4o2.org/4o2-button.css` directly and render `.o4o2-btn` markup.
-3. **Tier 3 — Self-hosted standard CSS**: Copy the exact Light / Dark / Neutral / Auto design tokens and interaction layers for `style-src 'self'` apps.
-4. **Tier 4 — Custom / Host-adaptive entry**: Match host typography, surfaces, and corner radius for editorial or bespoke interfaces while obeying all text, mark-integrity, accessibility, equal-prominence, and anti-phishing rules.
+- **Official `≤` mark (`4o2-mark.svg`)**: Always render inside a button container (`1:1` ratio, `17×17px` visual mark inside `20×20px` slot with `1.5px` padding), colored `#0B0B0B` on Light/Neutral or `#E3E3E3` on Dark.
+- **Action-phrase titles**: Use `Continue with 4O2`, `Sign in with 4O2`, `Sign up with 4O2`, `Connect 4O2`, or localized equivalents (`使用 4O2 继续`, `使用 4O2 登录`, etc.). Never show bare `"4O2"`.
+- **Neutral monochrome surfaces**: Light (`#FFFFFF` / `#747775`), Dark (`#131314` / `#8E918F`), Neutral (`#F2F2F2`), or Auto; uniform `500` label text (`#1F1F1F` / `#E3E3E3`, contrast ≥ 4.5:1) with no colored `"4O2"` wordmark.
+- **Equal prominence & above-the-fold placement**: Display at least as large and prominent as sibling sign-in buttons without requiring scroll.
+- **Minimum size & margin**: `min-height: 30px` (`40px`–`44px` recommended), `min-width: 140px` for standard buttons, outer margin ≥ `1/10` of button height (`≥ 4px` at `40px`), single-line ellipsis truncation.
+- **Privacy & incremental auth**: Delay sign-in until value is clear; request `scope: "openid"` first and upgrade to `"openid invoke"` on demand; never ask for emails, passwords, or API keys; never run Passkey ceremonies inside an iframe.
 
-## Visual tokens, interaction layers, and official mark
+## Allowed host customizations
 
-- **Pure neutral monochrome themes (`"4O2"` uses the same color & weight `500` as the label)**:
-  - `light`: `#FFFFFF` fill, `#747775` border, `#1F1F1F` text & state overlay, `#0B0B0B` `≤` mark.
-  - `dark`: `#131314` fill, `#8E918F` border, `#E3E3E3` text & `≤` mark, `#FFFFFF` state overlay.
-  - `neutral`: `#F2F2F2` fill, transparent border, `#1F1F1F` text & state overlay, `#0B0B0B` `≤` mark.
-  - `auto`: Light default + Dark under `@media (prefers-color-scheme: dark)`.
-- **Dimensions, shapes, alignment, and modes**:
-  - Types: `standard` (mark + label) or `icon` (`40×40px` `large`, `36×36px` `medium`, `32×32px` `small`, with `aria-label`).
-  - Shapes: `rectangular` (`4px`) or `pill` (`20px`).
-  - Fixed heights: `large` (`40px`, `0 12px` padding), `medium` (`36px`, `0 12px`), `small` (`32px`, `0 10px`).
-  - Width & alignment: `auto` (`min-content`–`400px`) or `full` (`100%`); `align: "center"` (default) or `"left"` (`.o4o2-btn--left`, spreading mark left and centering label).
-- **Hover, focus & disabled states**:
-  - Hover neutral shadow `0 1px 2px 0 rgba(0, 0, 0, 0.20), 0 1px 3px 1px rgba(0, 0, 0, 0.12)` + `.o4o2-btn__state` `opacity: 0.08`; active/focus overlay `0.12` + `:focus-visible` outline `2px solid currentColor`.
-  - Disabled `.o4o2-btn__content` opacity `0.38`.
-- **Official brand mark (`https://4o2.org/4o2-mark.svg`)**:
-  - Rounded-monolith `≤` emblem (`viewBox="0 0 128 128"`, `fill-rule="evenodd"`), sized `18×18px` visually inside the `20×20px` `.o4o2-btn__mark` box (`1px` inset, `12px` gap).
-  - Preserve `1:1` aspect ratio and monochrome fill (`#0B0B0B` / `#E3E3E3`) on Light/Dark/Neutral surfaces — do not stretch, recolor, place on arbitrary colored backgrounds, or substitute unofficial marks.
-
-## Do / Don't & anti-phishing rules
-
-- **Action phrase + `"4O2"` required**: Use `Continue with 4O2`, `Sign in with 4O2`, `Sign up with 4O2`, `Connect 4O2`, or localized equivalents (`使用 4O2 继续`, `使用 4O2 登录`, etc.). Never display bare `"4O2"` without an action verb.
-- **Equal prominence & incremental authorization**: Match the visual weight of other third-party sign-in options. Request `scope: "openid"` for sign-in alone and `scope: "openid invoke"` only when hosted AI inference is needed.
-- **Anti-phishing**: Only initiate a top-level navigation or user-gesture popup to `https://4o2.org/auth` with PKCE `S256`, `state`, and optional `dpop_jkt`. Never run WebAuthn Passkey ceremonies inside an iframe or ask users for emails, passwords, or API keys.
+- **Typography**: Default `font-family: inherit` adapts directly to host UI fonts; tune `--o4o2-font-size` (`40%`–`43%` of button height, e.g., `14px`–`15px` at `40px`) and `--o4o2-font-weight`.
+- **Corner radius**: Built-in `rectangular` (`4px`), `rounded` (`8px`), `pill` (`9999px`), or any host radius via `--o4o2-radius` (such as `0px` square or `10px` card radius).
+- **Height, alignment, & icon-text gap**: Match sibling heights via `--o4o2-height`, choose `center` or `left` alignment, and tune `--o4o2-gap` (default `8px`).
+- **Surface finish**: Set `--o4o2-shadow-hover: none` for flat UIs or subtle neutral borders/overlays (`8%` hover, `12%` active/focus, `38%` disabled).
+- **Modes**: `standard` (mark + label) or `icon` (`1:1` square/circle icon-only with `aria-label`).
