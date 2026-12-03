@@ -27,7 +27,7 @@
       event.preventDefault();
       try {
         if (!window.O4O2) throw new Error('Could not load the 4O2 SDK. Check your connection and reload.');
-        const client = O4O2.connect({ appId: 'local-demo', maxTier: 't1-lite' });
+        const client = O4O2.connect({ appId: 'local-demo' });
         const output = await client.run('count-words', { text: sample.value.trim() }, {
           preferLocal: (_slot, { text }) => ({ wordCount: text.match(/\S+/g)?.length ?? 0 }),
         });

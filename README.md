@@ -34,7 +34,7 @@ To publish, paste your site or public GitHub URL into [Register](https://4o2.org
 
 4O2 routes end-user input in memory. Gateway records and logs contain no inference prompts, images, completions or IP addresses. OpenAI and Google Gemini requests include upstream `store: false` so these calls do not create stored dashboard transcripts for supply-key holders. Provider abuse-monitoring policies still apply. Each app sees its own pairwise `sub`. Sign-in requests no email, phone or avatar. Feedback uses bounded ratings and categories. [Gateway health](https://4o2.org/health) · [OpenAI data controls](https://developers.openai.com/api/docs/guides/your-data) · [Gemini API logging](https://ai.google.dev/gemini-api/docs/logs-datasets)
 
-Keep the draft if the user cancels. Each grant has a default 60,000-unit rolling hour including in-flight reservations. On `429 grant_hourly_budget`, show `Retry-After` and offer a local preview or later retry. If you support personal BYOK, make it a separate user action that sends the key directly to their provider and bills their account. Only the public app and slot IDs belong in the client. [BYOK migration](https://4o2.org/docs/alternatives-to-byok.md)
+Keep the draft if the user cancels. Each grant has a default 60,000-unit rolling hour including in-flight reservations. On `429 grant_hourly_budget`, show `Retry-After` and offer a local preview or later retry. If you support personal BYOK, make it a separate user action that sends the key directly to their provider and bills their account. Only the public app and task IDs belong in the client. [BYOK migration](https://4o2.org/docs/alternatives-to-byok.md)
 
 ## Install the agent skill
 

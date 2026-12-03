@@ -16,14 +16,14 @@
 <body>
   <main>
     <h1>4O2 Passkey demo</h1>
-    <p>Serve this file over HTTPS or on localhost. Follow the <a href="https://4o2.org/docs/ai-guide.md">integration guide</a> to register its origin, the exact callback URL below, and a hosted slot. Then enter the IDs returned by registration.</p>
+    <p>Serve this file over HTTPS or on localhost. Follow the <a href="https://4o2.org/docs/ai-guide.md">integration guide</a> to register its origin, the exact callback URL below, and a hosted task. Then enter the IDs returned by registration.</p>
     <pre id="callback-url"></pre>
 
     <form id="connect">
       <fieldset id="app-settings" disabled>
         <legend>App setup</legend>
         <label>App ID <input id="app-id" required autocomplete="off" spellcheck="false"></label>
-        <label>Hosted slot ID <input id="slot-id" required autocomplete="off" spellcheck="false"></label>
+        <label>Task ID <input id="slot-id" required autocomplete="off" spellcheck="false"></label>
         <p>Approve sample inference with a Passkey. No email, password, or API key needed.</p>
         <button>Continue with 4O2</button>
       </fieldset>
@@ -35,7 +35,7 @@
         <legend>Hosted inference</legend>
         <label>Sample input <textarea id="input" rows="3" required>Give this sample a short title: A paper boat crosses a puddle.</textarea></label>
         <p>Keep secrets and sensitive personal data out of inference requests.</p>
-        <button>Run the hosted slot</button>
+        <button>Run the task</button>
       </fieldset>
     </form>
     <pre id="result" role="status"></pre>
@@ -138,7 +138,7 @@
         grantToken: grant.access_token,
         expiresAt: Date.now() + grant.expires_in * 1000,
       };
-      connectionStatus.textContent = 'Connected. You can run the hosted slot.';
+      connectionStatus.textContent = 'Connected. You can run the task.';
       inferenceControls.disabled = false;
       feedbackControls.disabled = false;
     }

@@ -9,8 +9,8 @@ Free, open, and non-commercial. Use 4O2 for a user-initiated task with a clear r
 
 ## Choose the entry point
 
-- **Localhost prototype.** Load `https://4o2.org/4o2.js`, call `O4O2.connect()`, then call `ai.run(text, {autoAuthorize:true})` directly from the click handler. HTTP localhost and 127.0.0.1 can provision a local app and starter slot on the first hosted call. Production uses the registered public IDs.
-- **One project URL.** Paste a website or public GitHub URL at [Register](https://4o2.org/register). The API is `POST /v1/dev/analyze` with `{"url":"https://github.com/you/project"}` and a private developer bearer credential. Review the inferred origin and instructions. Existing slots are editable in [Developers](https://4o2.org/dev).
+- **Localhost prototype.** Load `https://4o2.org/4o2.js`, call `O4O2.connect()`, then call `ai.run(text, {autoAuthorize:true})` directly from the click handler. HTTP localhost and 127.0.0.1 can provision a local app and starter task on the first hosted call. Production uses the registered public IDs.
+- **One project URL.** Paste a website or public GitHub URL at [Register](https://4o2.org/register). The API is `POST /v1/dev/analyze` with `{"url":"https://github.com/you/project"}` and a private developer bearer credential. Review the inferred origin and instructions. Existing tasks are editable in [Developers](https://4o2.org/dev).
 - **CLI setup.** Reuse an existing `4o2.public.json`. Otherwise download the setup script and supply the production origin or native callback. The CLI prints the private management file path. Keep that file outside the repository and client bundle. [Setup contract](https://4o2.org/docs/setup.md)
 
 ```sh
@@ -18,7 +18,7 @@ curl -fsSLo setup.mjs https://4o2.org/tools/setup.mjs
 node setup.mjs --name "Margin Notes" --url https://notes.example --task "Summarize the supplied note in three sentences." --out 4o2.public.json
 ```
 
-Web setup enables localhost by default. Native setup accepts `--callback com.example.notes:/oauth2redirect` or `--callback http://127.0.0.1/callback`. The starter is a `light_vision` slot with plain text output. To validate structured results, register a `strict_json` slot with a concrete schema and read `outputJson`. Commit only public IDs.
+Web setup enables localhost by default. Native setup accepts `--callback com.example.notes:/oauth2redirect` or `--callback http://127.0.0.1/callback`. The starter task returns plain text. To validate structured results, register a `strict_json` task with a concrete schema and read `outputJson`. Commit only public IDs.
 
 ## Implement the host's user action
 

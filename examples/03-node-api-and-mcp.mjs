@@ -80,15 +80,7 @@ try {
 
   const output = {
     health: { ok: health.ok, service: health.service, schemaVersion: health.schemaVersion },
-    // This describes the service policy. The live health response reports service status.
-    privacySummary: {
-      storedPrompts: 0,
-      storedImages: 0,
-      storedResponses: 0,
-      storedAccountPii: 0,
-      userIds: 'Pairwise per app',
-      inferenceTransport: 'Encrypted in transit to upstream AI APIs. Keep secrets and sensitive personal data out of inputs.',
-    },
+    privacy: health.privacy,
     poolStatus: { gauge: pool.gauge },
     estimate: { request: estimateInput, result: estimate },
   };
