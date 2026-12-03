@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>4O2 — 5-Line Quickstart</title>
+<body style="font-family: system-ui, sans-serif; max-width: 40rem; margin: 3rem auto; padding: 0 1rem; line-height: 1.6;">
+  <h1>4O2 5-Line Quickstart</h1>
+  <p>Enter your registered <code>appId</code> and <code>slotId</code>, or run locally without registering.</p>
+
+  <label>App ID <input id="app-id" placeholder="YOUR_APP_ID" style="width: 100%; margin: .25rem 0 .75rem;"></label>
+  <label>Slot ID <input id="slot-id" placeholder="YOUR_SLOT_ID" style="width: 100%; margin: .25rem 0 .75rem;"></label>
+  <textarea id="input" rows="3" style="width: 100%; margin-bottom: .75rem;">Summarize how 4O2 simplifies lightweight AI integration for static web tools.</textarea>
+
+  <div id="o4o2-btn" style="margin-bottom: .75rem;"></div>
+  <button id="local-btn" type="button">Preview local hook (no auth)</button>
+  <pre id="output" style="margin-top: 1rem; white-space: pre-wrap;"></pre>
+
+  <script src="https://4o2.org/4o2.js"></script>
+  <script>
+    const out = document.querySelector("#output");
+    const appIdEl = document.querySelector("#app-id");
+    const slotIdEl = document.querySelector("#slot-id");
+    const inputEl = document.querySelector("#input");
+
+    function mountButton() {
+      const appId = appIdEl.value.trim() || "local-demo";
+      const ai = O4O2.connect({ appId });
+      ai.renderButton("#o4o2-btn", {
+        onAuthorize: async () => {
+          out.textContent = "Running…";
+          const res = await ai.run(slotIdEl.value.trim(), inputEl.value.trim());
+          out.textContent = JSON.stringify(res, null, 2);
+        },
+        onError: err => { out.textContent = err.message; },
+      });
+    }
+
+    document.querySelector("#local-btn").onclick = async () => {
+      const ai = O4O2.connect({ appId: "local-demo" });
+      const res = await ai.run("demo", inputEl.value.trim(), {
+        preferLocal: (_slot, text) => ({ localPreview: text.slice(0, 60), length: text.length }),
+      });
+      out.textContent = JSON.stringify(res, null, 2);
+    };
+
+    appIdEl.addEventListener("change", mountButton);
+    mountButton();
+  </script>
+</body>
+</html>

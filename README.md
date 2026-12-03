@@ -4,6 +4,24 @@
 
 This is the public developer and Agent Skill repository for [4O2](https://4o2.org).
 
+## 5-Line Quickstart
+
+Register your app and task slot (`POST /v1/dev/apps` and `POST /v1/dev/apps/:appId/slots`), then add `4o2.js` to your page. The SDK automatically handles PKCE `S256`, ES256 DPoP signing, modal/popup consent, and token exchange:
+
+```html
+<div id="o4o2-btn"></div>
+<script src="https://4o2.org/4o2.js"></script>
+<script>
+  const ai = O4O2.connect({ appId: "YOUR_APP_ID" });
+  ai.renderButton("#o4o2-btn", {
+    onAuthorize: async () => {
+      const result = await ai.run("YOUR_SLOT_ID", "Summarize this sample.");
+      console.log(result.outputJson ?? result.outputText);
+    },
+  });
+</script>
+```
+
 ## What 4O2 provides
 
 - **Device-based passwordless sign-in**: Users authenticate with a device Passkey (Face ID, Touch ID, or device unlock) with no email, phone number, or password required upfront.
@@ -20,17 +38,18 @@ With Node.js and npm available, `npx` runs the skill CLI directly without a glob
 
 ## Integration guides and live demo
 
-- Machine-readable discovery and agent entrypoints: [OAuth Authorization Server Metadata](https://4o2.org/.well-known/oauth-authorization-server), [llms.md](https://4o2.org/llms.md), and [llms.txt](https://4o2.org/llms.txt) (use `llms.txt` if `llms.md` is unavailable).
-- Sign-in & button guidelines: [connect.md](https://4o2.org/docs/connect.md).
-- Full integration guide: [ai-guide.md](https://4o2.org/docs/ai-guide.md) and [4o2-connect SKILL.md](skills/4o2-connect/SKILL.md).
+- Machine-readable agent entrypoints: [llms.md](https://4o2.org/llms.md) and [llms.txt](https://4o2.org/llms.txt) (use `llms.txt` if `llms.md` is unavailable).
+- Alternatives comparison: [Alternatives to raw BYOK](https://4o2.org/docs/alternatives-to-byok.md).
+- Full integration guide: [ai-guide.md](https://4o2.org/docs/ai-guide.md), [connect.md](https://4o2.org/docs/connect.md), and [4o2-connect SKILL.md](skills/4o2-connect/SKILL.md).
 - Live cross-domain example: [4o2.yulid.org](https://4o2.yulid.org) (a static, backend-free page using Passkey sign-in, PKCE + DPoP, and hosted inference).
 
 ## Runnable examples
 
 | Example | How to run |
 | --- | --- |
+| [5-line managed quickstart](examples/00-five-line-quickstart.html) | Serve over `http://localhost:8000` (or HTTPS), register `<origin>/callback`, and enter your `appId` and `slotId` (includes a local preview button). |
 | [Single HTML file with a local hook](examples/01-single-html-local-hook.html) | Open the file in a browser with network access to load the SDK. The sample runs locally. |
-| [Passkey, PKCE, and DPoP](examples/02-passkey-pkce-dpop.html) | From the repo root, run `python3 -m http.server 8000 --bind localhost`. Open `http://localhost:8000/examples/02-passkey-pkce-dpop.html`, register that origin and exact callback URL, then enter the returned app and slot IDs. |
+| [Passkey, PKCE, and DPoP (manual flow)](examples/02-passkey-pkce-dpop.html) | From the repo root, run `python3 -m http.server 8000 --bind localhost`. Open `http://localhost:8000/examples/02-passkey-pkce-dpop.html`, register that origin and exact callback URL, then enter the returned app and slot IDs. |
 | [Node API and MCP](examples/03-node-api-and-mcp.mjs) | Run `node examples/03-node-api-and-mcp.mjs` with Node.js 22 or newer. Set `O4O2_OWNER_TOKEN` in the process environment to also list your apps over MCP. |
 
 ## Scope and privacy
@@ -38,9 +57,9 @@ With Node.js and npm available, `npx` runs the skill CLI directly without a glob
 - **Designed for lightweight compute**: 4O2 focuses on lightweight AI tasks inside independent software, not heavy subscription-grade chat or bulk workloads.
 - **Privacy by default**: 4O2 does not ask users for emails, phone numbers, or passwords during sign-in, retains no inference prompts, images, or model responses, and assigns each app an isolated pairwise subject identifier (`sub`). Inference payloads are forwarded over HTTPS to upstream AI providers under their respective policies — keep secrets and sensitive personal data out of inference requests.
 
-## Sign-in button standard
+## Sign-in button roadmap
 
-The live **Sign in with 4O2** system specifies pure neutral monochrome Light, Dark, Neutral, and Auto buttons paired with the official `≤` monolith mark ([`4o2-mark.svg`](https://4o2.org/4o2-mark.svg)), `O4O2.renderButton()` in `4o2.js`/`4o2.mjs`, [`4o2-button.css`](https://4o2.org/4o2-button.css), Tier 4 host-adaptive triggers, and an [interactive configurator](https://4o2.yulid.org/#configurator). See [connect.md](https://4o2.org/docs/connect.md) and the [button standard reference](skills/4o2-connect/references/button-adaptation-roadmap.md).
+See the [Connect & button guidelines](https://4o2.org/docs/connect.md) and [button adaptation roadmap](skills/4o2-connect/references/button-adaptation-roadmap.md).
 
 ## License
 

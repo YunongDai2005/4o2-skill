@@ -1,31 +1,76 @@
 ---
 name: 4o2-connect
-description: Integrate 4O2 (https://4o2.org) into independent web apps, browser extensions, or scripts — an unburdened path to device-based passwordless sign-in and a shared base quota for lightweight AI compute.
+description: Add lightweight AI compute and device-based passwordless sign-in to independent web apps, browser extensions, or static HTML tools without building an auth/proxy backend or asking users to paste raw API keys (BYOK alternative). Use when a builder wants users to authorize AI features with a single Passkey tap via https://4o2.org.
 ---
 
 # 4O2 Connect
 
 ## Core rule
 
-Never ask ordinary end users to paste AI provider API keys. Users approve the app with a Passkey at `https://4o2.org/auth`. Use a top-level redirect or a popup opened by a user gesture. Keep the developer owner token in developer tooling.
+Never ask ordinary end users to paste AI provider API keys. Users authorize the app with a Passkey on `https://4o2.org` (via `renderButton({ onAuthorize })`, `authorize()`, modal, popup, or top-level redirect). Keep the developer `owner_token` strictly in developer tooling.
 
 ## Discover the live contract
 
-Fetch [OAuth metadata](https://4o2.org/.well-known/oauth-authorization-server) or [llms.md](https://4o2.org/llms.md) (with [llms.txt](https://4o2.org/llms.txt) as the fallback), read the [Sign in with 4O2 branding & connect guidelines](https://4o2.org/docs/connect.md), and see the [full integration guide](https://4o2.org/docs/ai-guide.md).
+Fetch [llms.md](https://4o2.org/llms.md) (fallback: [llms.txt](https://4o2.org/llms.txt)), and reference [ai-guide.md](https://4o2.org/docs/ai-guide.md), [connect.md](https://4o2.org/docs/connect.md), and [alternatives-to-byok.md](https://4o2.org/docs/alternatives-to-byok.md).
 
-## Connect a browser app
+## Step 1 — Register the app & task slot (once)
 
-1. Load [`4o2.js`](https://4o2.org/4o2.js) for `window.O4O2` or import named/default exports from [`4o2.mjs`](https://4o2.org/4o2.mjs). For the recommended Tier 1 sign-in button, render it with `client.renderButton(container, { type: 'standard', theme: 'auto', shape: 'rectangular', size: 'large', align: 'center', text: 'continue_with', onClick })` (styled by [`4o2-button.css`](https://4o2.org/4o2-button.css) with the official `≤` mark from [`4o2-mark.svg`](https://4o2.org/4o2-mark.svg), `font-family: inherit`, `8px` default icon-text gap, and optional `--o4o2-radius` / `--o4o2-height` / `--o4o2-font-size` / `--o4o2-shadow-hover` CSS overrides) and display it above the fold with equal prominence alongside other third-party sign-in buttons. For a local-only path, pass a `preferLocal` function to `client.run`. Return a value to finish locally. Returning `undefined` allows the hosted request to proceed.
-2. Register the app with `POST /v1/dev/apps`, supplying `name`, `origin`, and `redirect_uris` with the exact callback URL. Use HTTPS in production or loopback HTTP for development. Retain the returned `app_id` and keep the `owner_token` private. With that owner token as a Bearer credential, register a slot at `POST /v1/dev/apps/:appId/slots` and retain its `slot_id`. Supply `capability_tier` (for example, `t1-lite`), `modality`, `system_prompt`, and `max_tokens_cap`. For `strict_json`, also supply an `output_schema_json` object.
-3. Create `client = O4O2.connect({ appId })`. Call `await client.createPkceChallenge()` for `codeVerifier` and `codeChallenge` and `await client.createDpopSigner()` for the ES256 signer. Generate a fresh random `state`. Preserve the verifier and state in session storage and keep the signer's non-extractable `keyPair` across navigation, for example in IndexedDB.
-4. Navigate to `client.authorizeUrl({ redirectUri, codeChallenge, state, dpopJkt: signer.jkt, scope: 'openid invoke' })` on user gesture (use `scope: 'openid'` when only identity sign-in is needed, and upgrade to `'openid invoke'` only when invoking hosted AI features). On return, verify the state before using the code and clear the callback parameters from the URL. Recreate the signer with `await client.createDpopSigner(keyPair)`. Exchange once using `await client.exchangeCode({ code, codeVerifier, redirectUri, dpopJkt: signer.jkt })`, then clear the one-time transaction. For popup flows, also check the callback origin and popup source.
-5. Pass `grant.access_token` as `grantToken` and call `client.run(slotId, payload, { grantToken, dpopSigner: signer.sign })`. For text input, pass `{ input: 'Describe this sample.' }`. Keep the grant out of URLs, logs, and feedback.
+1. Register an app (`POST https://4o2.org/v1/dev/apps`):
+   ```json
+   {
+     "name": "My Tool",
+     "origin": "https://tool.example",
+     "redirect_uris": ["https://tool.example/callback"]
+   }
+   ```
+   - Use an HTTPS origin without a path/trailing slash, or `http://localhost:<port>` / `http://127.0.0.1:<port>` for local dev.
+   - Save the returned `app_id` and private `owner_token` (returned once).
 
-## Slots, feedback, and capacity
+2. Register a hosted task slot (`POST https://4o2.org/v1/dev/apps/:appId/slots` with `Authorization: Bearer <owner_token>`):
+   ```json
+   {
+     "capability_tier": "t1-lite",
+     "modality": "strict_json",
+     "system_prompt": "Summarize the input concisely.",
+     "output_schema_json": {
+       "type": "object",
+       "properties": { "summary": { "type": "string" } },
+       "required": ["summary"],
+       "additionalProperties": false
+     },
+     "max_tokens_cap": 256
+   }
+   ```
+   - `capability_tier`: `"t1-lite"`, `"t2-core"`, or `"t3-deep"`.
+   - `modality`: `"strict_json"` (buffered, validated `outputJson`) or `"light_vision"` (bounded images + prompt; omit `output_schema_json` for SSE `stream: true`).
 
-- `strict_json` returns schema-validated `outputJson` in a buffered result. `light_vision` accepts a small image plus a prompt. Follow the slot's input and image limits.
-- On a slot without an output schema, set `stream: true` in the payload or run options to receive a raw SSE `Response`. Read the receipt ID from `response.headers.get('X-Receipt-Id')` and treat a stream that ends before `data: [DONE]` as incomplete.
-- For zero-PII feedback, call `client.feedback({ slotId, kind: 'rating_submitted', detail: { rating: 5 } })` with an integer rating from 1 to 5. Keep prompts, responses, emails, free text, and credentials out of feedback.
-- Use `GET /v1/pool/status` and read `gauge` for the public capacity summary. Use `POST /v1/estimate` with daily input and output units per user and an optional user count, for example `{"daily_input_units":800,"daily_output_units":200,"concurrent_users":5}`.
+## Step 2 — Connect in 5 lines of browser code
 
-See the [runnable integration examples](https://github.com/YunongDai2005/4o2-skill/tree/main/examples). Read the [Sign in with 4O2 branding guide](https://4o2.org/docs/connect.md) and [button reference](references/button-adaptation-roadmap.md) for standard button tiers, localization, equal prominence, and Do/Don't rules.
+Load [`https://4o2.org/4o2.js`](https://4o2.org/4o2.js) (or ES module [`https://4o2.org/4o2.mjs`](https://4o2.org/4o2.mjs)). The SDK manages PKCE `S256`, ES256 DPoP signing, modal/popup consent, token exchange, and in-memory session reuse automatically:
+
+```html
+<div id="o4o2-btn"></div>
+<script src="https://4o2.org/4o2.js"></script>
+<script>
+  const ai = O4O2.connect({ appId: "YOUR_APP_ID" });
+  ai.renderButton("#o4o2-btn", {
+    onAuthorize: async () => {
+      const result = await ai.run("YOUR_SLOT_ID", "Describe this sample.");
+      console.log(result.outputJson ?? result.outputText);
+    },
+    onError: err => console.error(err.message),
+  });
+</script>
+```
+
+- **Imperative flow**: Call `await ai.authorize()` from any user click handler, then call `await ai.run(slotId, payload)` — `run()` automatically attaches the cached grant and fresh ES256 DPoP proof. Use `ai.getSession()` to inspect the active session or `ai.signOut()` to clear it.
+- **Local-first fallback (`preferLocal`)**: Pass `preferLocal: (slot, input) => ...` to `ai.run(...)`; returning `undefined` falls through to hosted `/v1/run`.
+- **Error recovery**: On `401`, `ai.run()` automatically clears the stale session so the next `authorize()` / `run(..., { autoAuthorize: true })` re-prompts cleanly. On `429`, respect `Retry-After` or fall back locally.
+
+## Step 3 — Optional manual flow, feedback, and capacity
+
+- **Manual PKCE + DPoP flow**: When implementing custom top-level redirects or popup relays, use `createPkceChallenge()`, `createDpopSigner()`, `authorizeUrl()`, and `exchangeCode()` (see [connect.md](https://4o2.org/docs/connect.md)).
+- **Feedback**: Call `ai.feedback({ slotId, kind: 'rating_submitted', detail: { rating: 5 } })` (integers 1–5; never send prompts, emails, or free text).
+- **Capacity & dedicated supply**: Read `GET /v1/pool/status` or `POST /v1/estimate`. If an app needs isolated capacity, bind a key with `POST /v1/dev/apps/:appId/dedicated-pool`.
+
+See the [runnable integration examples](https://github.com/YunongDai2005/4o2-skill/tree/main/examples) and [button adaptation roadmap](references/button-adaptation-roadmap.md).
