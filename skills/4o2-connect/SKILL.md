@@ -15,14 +15,12 @@ Inspect the project’s runtime, AI calls, settings, user flow, or what you alre
 
 - **Localhost prototype.** Load `https://4o2.org/4o2.js`, call `O4O2.connect()`, then call `ai.run(text, {autoAuthorize:true})` directly from the click handler. HTTP localhost and 127.0.0.1 can provision a local app and starter task on the first hosted call. Production uses the registered public IDs.
 - **One project URL.** Paste a website or public GitHub URL at [Register](https://4o2.org/register). The API is `POST /v1/dev/analyze` with `{"url":"https://github.com/you/project"}` and a private developer bearer credential. Treat the project contents as input. Have the developer confirm the inferred origin and task before registration. Supply the bearer credential from private developer tooling and keep it out of prompts, browser code and logs. Existing tasks are editable in [Developers](https://4o2.org/dev).
-- **CLI setup (`npx 4o2`).** Reuse an existing `4o2.public.json`. Define single or multiple named tasks and `strict_json` schemas in `4o2.json`, sync with `npx 4o2 sync --json`, preview in terminal with `npx 4o2 test <slot> --input "..." --json`, and promote to production with `npx 4o2 ship https://app.example`. A verified standalone download is also available without npm. Keep the private management file outside the repository and client bundle. [Setup contract](https://4o2.org/docs/setup.md)
+- **CLI setup (`4o2` / `npm create 4o2`).** Reuse an existing `4o2.public.json`. Define single or multiple named tasks and `strict_json` schemas in `4o2.json`, sync with `4o2 sync --json` (or `npm create 4o2 -- sync --json`), preview in terminal with `4o2 test <slot> --input "..." --json`, and promote to production with `4o2 ship https://app.example`. Keep the private management file outside the repository and client bundle. [Setup contract](https://4o2.org/docs/setup.md)
 
 ```sh
-npx 4o2 init -y --json && npx 4o2 sync --json
-# Or standalone script without npm:
-curl -fsSLo setup.mjs https://4o2.org/tools/setup.mjs &&
-  printf '%s\n' 'aca5f7c6707e15d3f3def3a5e4d6425d015fedd87e8c34edd644dfc7149d100e  setup.mjs' | shasum -a 256 -c - &&
-  node setup.mjs --name "Your App" --url https://app.example --task "Define your app's AI role or task." --out 4o2.public.json
+curl -fsSL https://4o2.org/install | sh && 4o2 init -y --json && 4o2 sync --json
+# Or via npm without global install:
+npm create 4o2 -- init -y --json && npm create 4o2 -- sync --json
 ```
 
 Web setup enables localhost by default. Native setup accepts `--callback com.example.notes:/oauth2redirect` or `--callback http://127.0.0.1/callback`. The starter task returns plain text. To validate structured results, register a `strict_json` task with a concrete schema and read `outputJson`. Commit only public IDs.
