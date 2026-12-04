@@ -1,11 +1,11 @@
 ---
 name: 4o2-connect
-description: Integrate 4O2 passkey sign-in and the shared LLM pool into a bounded Web, Manifest V3, SwiftUI, desktop or CLI feature, including local-first and optional BYOK paths.
+description: Integrate 4O2 sign-in and the shared LLM pool into any human-driven software—games, creative apps, Web, Manifest V3, SwiftUI, desktop, game engines or CLI—including multi-turn dialogue, streaming, structured JSON, local-first and optional BYOK paths.
 ---
 
 # Update your BYOK · 4O2 Connect
 
-Free, open, and non-commercial. Use 4O2 for a user-initiated task with a clear result, such as summarizing one note, translating a selection or extracting receipt fields. The developer defines the task and token cap. Autonomous IDE agents, unattended batch workloads and generic reverse-proxies fall outside the shared service. A strictly offline feature needs an on-device implementation.
+Free, open, and non-commercial. Use 4O2 for any user- or player-initiated AI interaction in your software—from in-game NPC dialogue, dynamic story events and creative generation to web apps, extensions, native apps or utilities. Your registered instructions define the role or task (`messages` conversation history, streaming SSE and structured `outputJson` are all supported), and any engine or runtime can connect over HTTP. Only autonomous IDE coding loops, unattended background batches and raw reverse-proxies fall outside the shared service. A strictly offline feature needs an on-device implementation.
 
 The shared pool is funded and maintained by the 4O2 project and invited supporters across official and open model APIs, routing each call to models matched to your app's task at no cost to you or your users.
 
