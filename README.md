@@ -23,8 +23,8 @@ To publish, paste your site or public GitHub URL into [Register](https://4o2.org
 
 | Platform | What the complete recipe includes |
 | --- | --- |
-| Static web / React / Vite | Chrome Summarizer via `preferLocal`, explicit cloud opt-in, popup cancellation and an optional personal-key button on 429. |
-| Chrome extension / Manifest V3 | Packaged scripts, extension CSP, `chrome.identity.launchWebAuthFlow` and a persistent editor for the callback. |
+| Static web / React / Vite | Existing action-button binding, hover prewarm, in-page modal (Safari popup fallback), 30-day IndexedDB silent reuse, optional passive `powered by 4o2.org` mark, `preferLocal`, and optional BYOK on 429. |
+| Chrome extension / Manifest V3 | Packaged SDK, extension CSP, and direct in-panel `chrome-extension://<id>` passkey sign-in (`launchWebAuthFlow` fallback). |
 | iOS / macOS SwiftUI | `ASWebAuthenticationSession`, CryptoKit P-256, PKCE S256, a device-bound token and a signed request. |
 | Tauri / Electron / bounded CLI | System browser, ephemeral loopback listener, callback state, timeout and cleanup. |
 

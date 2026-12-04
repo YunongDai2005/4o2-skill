@@ -26,19 +26,19 @@ Read the matching numbered recipe in the [complete engineering reference](https:
 
 | Host | Integration decision |
 | --- | --- |
-| Static website, React or Vite | The classic SDK or ES module opens sign-in from a user click. Use `preferLocal` with Chrome Summarizer or an existing local implementation. Returning `undefined` permits cloud fallback. Obtain permission to send the input first. |
-| Chrome / MV3 | Package the SDK and scripts with the extension. Register the HTTPS origin for `chrome.identity.getRedirectURL("callback")`. Use `launchWebAuthFlow` from an extension page that survives the toolbar popup closing. |
-| iOS / macOS SwiftUI | Register the custom scheme. Use `ASWebAuthenticationSession`, PKCE S256 and a CryptoKit P-256 ES256 signer. Verify callback target and state. Reuse the signed-in session until expiry. |
-| Tauri, Electron or single-shot CLI | Open the system browser. Bind a temporary listener to `127.0.0.1` on port zero, check state and exact callback, and use the same port when exchanging the code. Close on completion, cancellation or timeout. |
+| Static website, React or Vite | Bind to the feature's existing action button. Hover/focus prewarms the connection; Chrome/Edge/Firefox use an in-page modal while Safari opens a popup, then the run continues automatically and IndexedDB reuses the 30-day session across reloads. Use `preferLocal` when an on-device model is available. |
+| Chrome / MV3 | Package the SDK with the extension. A registered `chrome-extension://<id>` origin can complete passkey sign-in directly inside the side panel or extension page (`launchWebAuthFlow` remains available as fallback). |
+| iOS / macOS SwiftUI | Register the custom scheme. Use `ASWebAuthenticationSession`, PKCE S256 and a CryptoKit P-256 ES256 signer. Verify callback target and state. Persist and reuse the 30-day session in Keychain. |
+| Tauri, Electron or single-shot CLI | Open the system browser. Bind a temporary listener to `127.0.0.1` on port zero, check state and exact callback, and persist the device-bound session in the OS credential store. |
 
-Use `openid` when only sign-in is needed and `openid invoke` for a hosted action. The SDK handles PKCE and fresh device-bound DPoP proofs. For a static production page:
+Use `openid` when only sign-in is needed and `openid invoke` for a hosted action. All UX defaults are optional (`uxMode: "modal" | "popup"`, `prewarm: false`, `attribution: "#el"` for a quiet passive `powered by 4o2.org` end-user mark, or `attribution: false` to hide the modal footer; use `ensureAuthorized()`, `await ai.getSession()` and `disconnect()` for custom UI). For a static production page:
 
 ```js
-const ai = O4O2.connect({ appId });
+const ai = O4O2.connect({ appId, slotId });
 const statusEl = document.querySelector("#status");
 button.onclick = async () => {
   try {
-    const r = await ai.run(slotId, note.value, { autoAuthorize: true });
+    const r = await ai.run(note.value);
     statusEl.textContent = r.outputJson?.summary ?? r.outputText;
   } catch (e) {
     if (e.code === "access_denied") statusEl.textContent = "Canceled. Your note is still here.";
