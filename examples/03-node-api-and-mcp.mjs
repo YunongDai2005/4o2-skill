@@ -79,7 +79,7 @@ try {
   }
 
   const output = {
-    health: { ok: health.ok, service: health.service, schemaVersion: health.schemaVersion },
+    health: { ok: health.ok, service: health.service, schemaVersion: health.schemaVersion, policyVersion: health.policyVersion },
     privacy: health.privacy,
     poolStatus: { gauge: pool.gauge },
     estimate: { request: estimateInput, result: estimate },

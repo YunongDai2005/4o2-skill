@@ -1,6 +1,6 @@
 # Sign in with 4O2 Button Standard
 
-The live **Sign in with 4O2** specification at [`https://4o2.org/docs/connect.md`](https://4o2.org/docs/connect.md) pairs shared cross-platform guardrails with host-UI alignment controls via [`https://4o2.org/4o2-button.css`](https://4o2.org/4o2-button.css), the official `≤` emblem [`https://4o2.org/4o2-mark.svg`](https://4o2.org/4o2-mark.svg), and `O4O2.renderButton()` in [`4o2.js`](https://4o2.org/4o2.js) / [`4o2.mjs`](https://4o2.org/4o2.mjs). Interactive preview and snippet generator: [`https://4o2.yulid.org/#configurator`](https://4o2.yulid.org/#configurator).
+The live **Sign in with 4O2** specification at [`https://4o2.org/docs/connect.md`](https://4o2.org/docs/connect.md) pairs shared cross-platform guardrails with host-UI alignment controls via [`https://4o2.org/4o2-button.css`](https://4o2.org/4o2-button.css), the official `≤` emblem [`https://4o2.org/4o2-mark.svg`](https://4o2.org/4o2-mark.svg), and `O4O2.renderButton()` in [`4o2.js`](https://4o2.org/4o2.js) / [`4o2.mjs`](https://4o2.org/4o2.mjs). Use these button rules for a dedicated sign-in control. For a hosted task, bind the existing action button to the managed SDK flow described in [the skill](../SKILL.md). Its optional passive attribution mark has no click handler.
 
 ## Fixed requirements (do not change)
 

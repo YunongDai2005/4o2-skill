@@ -6,7 +6,7 @@ This repository contains the public **4o2-connect** agent skill and runnable exa
 
 ## Run once on localhost
 
-Serve the examples with `python3 -m http.server 8000 --bind 127.0.0.1` from the repository root and open the [quickstart](http://127.0.0.1:8000/examples/00-five-line-quickstart.html). Leave both ID fields empty. The first hosted click provisions the development app and task and opens passkey sign-in. A local preview works before sign-in.
+Serve the examples with `python3 -m http.server 8000 --bind 127.0.0.1` from the repository root and open the [quickstart](http://127.0.0.1:8000/examples/00-five-line-quickstart.html). Leave both ID fields empty. The first hosted click provisions the development app and task and opens passkey sign-in. The example uses the optional passive `powered by 4o2.org` mark. A local preview works before sign-in.
 
 ```js
 // Load https://4o2.org/4o2.js in the page.
@@ -34,7 +34,7 @@ To publish, paste your site or public GitHub URL into [Register](https://4o2.org
 
 4O2 routes end-user input in memory. Gateway records and logs contain no inference prompts, images, completions or IP addresses. OpenAI and Google Gemini requests include upstream `store: false` so these calls do not create stored dashboard transcripts for supply-key holders. Provider abuse-monitoring policies still apply. Each app sees its own pairwise `sub`. Sign-in requests no email, phone or avatar. Feedback uses bounded ratings and categories. [Gateway health](https://4o2.org/health) · [OpenAI data controls](https://developers.openai.com/api/docs/guides/your-data) · [Gemini API logging](https://ai.google.dev/gemini-api/docs/logs-datasets)
 
-Keep the draft if the user cancels. Each grant has a default 60,000-unit rolling hour including in-flight reservations. On `429 grant_hourly_budget`, show `Retry-After` and offer a local preview or later retry. If you support personal BYOK, make it a separate user action that sends the key directly to their provider and bills their account. Only the public app and task IDs belong in the client. [BYOK migration](https://4o2.org/docs/alternatives-to-byok.md)
+Keep the draft if the user cancels. Under policy version 14 each grant has a default 60,000-unit rolling hour including in-flight reservations. On `429 grant_hourly_budget`, show `Retry-After` and offer a local preview or later retry. If you support personal BYOK, make it a separate user action that sends the key directly to their provider and bills their account. Only the public app and task IDs belong in the client. [BYOK migration](https://4o2.org/docs/alternatives-to-byok.md)
 
 ## Install the agent skill
 
@@ -50,7 +50,7 @@ npx skills add YunongDai2005/4o2-skill
 | --- | --- |
 | [Managed quickstart](examples/00-five-line-quickstart.html) | Run with zero IDs on localhost, or supply production IDs. Compare a hosted summary with a device-only preview. |
 | [Local hook](examples/01-single-html-local-hook.html) | Count words on the device using `preferLocal`. |
-| [Manual PKCE and DPoP](examples/02-passkey-pkce-dpop.html) | Register the exact callback URL displayed in the page. Inspect one redirect, signed inference and numeric feedback submission. |
+| [Manual PKCE and DPoP](examples/02-passkey-pkce-dpop.html) | Register the exact callback URL displayed in the page. Inspect one redirect, signed inference and numeric feedback submission. This low-level example keeps the grant in memory for one page visit. |
 | [Node API and MCP](examples/03-node-api-and-mcp.mjs) | Run `node examples/03-node-api-and-mcp.mjs` with Node 22+. A private `O4O2_OWNER_TOKEN` enables the optional owner-only MCP call. |
 
 [MIT license](LICENSE)

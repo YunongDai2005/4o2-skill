@@ -11,6 +11,7 @@
   <p><label>Your note<br><textarea id="note" rows="4" maxlength="12000">The reading room closes at eight on Thursdays. The other days it closes at six.</textarea></label></p>
   <button id="run">Summarize with 4O2</button>
   <button id="preview">Preview first sentence on device</button>
+  <span id="attribution"></span>
   <p id="output" role="status"></p>
   <p id="alternative" hidden>For an optional personal-provider path in your project, see the <a href="https://4o2.org/llms-full.txt">web BYOK recipe</a>.</p>
   <script src="https://4o2.org/4o2.js"></script>
@@ -25,7 +26,8 @@
       try {
         if (Boolean(appId) !== Boolean(slotId)) throw new Error("Supply both public IDs or leave both empty on localhost.");
         if (!client || lastId !== appId) {
-          client = appId ? O4O2.connect({ appId }) : O4O2.connect();
+          // Omit attribution to leave the space beside the action empty.
+          client = O4O2.connect({ appId: appId || undefined, attribution: "#attribution" });
           lastId = appId;
         }
         const options = { autoAuthorize: true };
