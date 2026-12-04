@@ -24,6 +24,7 @@ To publish, paste your site or public GitHub URL into [Register](https://4o2.org
 | Platform | What the complete recipe includes |
 | --- | --- |
 | Static web / React / Vite | Existing action-button binding, hover prewarm, in-page modal (Safari popup fallback), 30-day IndexedDB silent reuse, optional passive `powered by 4o2.org` mark, `preferLocal`, and optional BYOK on 429. |
+| HTML5 games / Godot Web / Unity WebGL | A single-file NPC game and browser bridges for player-initiated dialogue. Use `https://<creator>.itch.io/<game>` as the project URL at [Register](https://4o2.org/register). |
 | Chrome extension / Manifest V3 | Packaged SDK, extension CSP, and direct in-panel `chrome-extension://<id>` passkey sign-in (`launchWebAuthFlow` fallback). |
 | iOS / macOS SwiftUI | `ASWebAuthenticationSession`, CryptoKit P-256, PKCE S256, a device-bound token and a signed request. |
 | Tauri / Electron / bounded CLI | System browser, ephemeral loopback listener, callback state, timeout and cleanup. |
@@ -36,7 +37,7 @@ To publish, paste your site or public GitHub URL into [Register](https://4o2.org
 
 Passkey sign-in verifies the user with their authenticator, which can be hardware-backed. A rolling limit on each grant helps prevent automated scripts from draining shared capacity and keeps it available for people using your app. Users can reuse one `4o2.org` passkey across all connected tools. Each app receives its own `sub`, so sign-in needs no email and gives apps no shared identifier for cross-app tracking.
 
-Keep the draft if the user cancels. Under policy version 14 each grant has a default 60,000-unit rolling hour including in-flight reservations. On `429 grant_hourly_budget`, show `Retry-After` and offer a local preview or later retry. If you support personal BYOK, make it a separate user action that sends the key directly to their provider and bills their account. Only the public app and task IDs belong in the client. [BYOK migration](https://4o2.org/docs/alternatives-to-byok.md)
+4O2 can briefly queue bursts from launches, classrooms, and interactive tools. Under sustained heavy load, it can route to a compatible low-cost model that supports the same task. If a `429` remains, respect `Retry-After` and offer a local preview or later retry. Keep the draft if the user cancels. If you support personal BYOK, make it a separate user action that sends the key directly to their provider and bills their account. Only the public app and task IDs belong in the client. [Capacity guidance](https://4o2.org/llms.txt) · [BYOK migration](https://4o2.org/docs/alternatives-to-byok.md)
 
 A saved task sample lets 4O2 check which models can handle your input and expected output. If a non-streaming answer is truncated or malformed, 4O2 can automatically try one backup model before returning the result.
 
@@ -56,5 +57,7 @@ npx skills add YunongDai2005/4o2-skill
 | [Local hook](examples/01-single-html-local-hook.html) | Count words on the device using `preferLocal`. |
 | [Manual PKCE and DPoP](examples/02-passkey-pkce-dpop.html) | Register the exact callback URL displayed in the page. Inspect one redirect, signed inference and numeric feedback submission. This low-level example keeps the grant in memory for one page visit. |
 | [Node API and MCP](examples/03-node-api-and-mcp.mjs) | Run `node examples/03-node-api-and-mcp.mjs` with Node 22+. A private `O4O2_OWNER_TOKEN` enables the optional owner-only MCP call. |
+| [HTML5 interrogation game](examples/05-web-game-interrogation.html) | Play up to four turns with a local mock or a hosted NPC. Use the [task schema](examples/game-engines/README.md#interrogation-task) when publishing. |
+| [Godot 4 Web and Unity WebGL](examples/game-engines/README.md) | Copy a browser bridge and follow the itch.io setup steps. |
 
 [MIT license](LICENSE)

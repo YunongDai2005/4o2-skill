@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Signal Room</title>
+<style>
+  body { font: 1rem/1.55 system-ui, sans-serif; max-width: 38rem; margin: 2rem auto; padding: 0 1rem; }
+  input, button { font: inherit; }
+  #question { box-sizing: border-box; width: 100%; margin: .25rem 0 .75rem; }
+  #transcript { max-height: 13rem; overflow: auto; padding-left: 1.5rem; overflow-wrap: anywhere; }
+</style>
+<body>
+  <h1>The Signal Room</h1>
+  <p>The station key is missing. Ask Mira, the night guard, where to look before the shift ends.</p>
+  <p id="turns">4 turns left.</p>
+  <ol id="transcript" aria-label="Conversation"></ol>
+  <form id="game">
+    <label for="question">Your question for Mira</label>
+    <input id="question" maxlength="280" autocomplete="off" required>
+    <button id="ask">Ask Mira</button>
+    <label><input id="local" type="checkbox"> Use local mock</label>
+  </form>
+  <p id="status" role="status"></p>
+  <button id="replay" type="button" hidden>Play again</button>
+
+  <script src="https://4o2.org/4o2.js"></script>
+  <script>
+    // Set both public IDs for a published game. Leave both undefined on localhost.
+    const appId = undefined, slotId = undefined;
+    const el = id => document.getElementById(id);
+    const question = el("question"), ask = el("ask"), local = el("local"), status = el("status");
+    const transcript = el("transcript");
+    const history = [];
+    let ai, turns = 4, clueUnlocked = false;
+
+    function mock(question) {
+      const askedAboutKey = /\b(key|lock|desk|drawer)\b/i.test(question);
+      return { reply: askedAboutKey ? "Try the bottom drawer of my desk." : "I stayed at my desk all night.",
+        clue_unlocked: askedAboutKey };
+    }
+
+    function unpack(result) {
+      if (result.outputJson) return result.outputJson;
+      // The zero-ID starter task returns text and can still answer in JSON.
+      try {
+        const parsed = JSON.parse(result.outputText);
+        if (typeof parsed?.reply === "string") return parsed;
+      } catch { /* Display a plain-text reply as written. */ }
+      return { reply: result.outputText, clue_unlocked: false };
+    }
+
+    el("replay").onclick = () => location.reload();
+    el("game").onsubmit = async event => {
+      event.preventDefault();
+      const draft = question.value.trim();
+      if (!draft || ask.disabled) return;
+      ask.disabled = question.readOnly = local.disabled = true;
+      status.textContent = "Mira is thinking…";
+      try {
+        const useMock = local.checked;
+        const input = "You are Mira, the station's night guard. The missing key is in your desk's bottom drawer. " +
+          "Answer the player's question in character in one sentence. Reveal the drawer only when asked about the key or your desk. " +
+          "Return JSON with a string reply and boolean clue_unlocked, true only when you reveal the drawer. " +
+          JSON.stringify({ previousTurns: history, question: draft });
+        if (!useMock) ai ??= O4O2.connect({ appId, slotId });
+        const result = useMock ? mock(draft) : unpack(await ai.run(input, { autoAuthorize: true }));
+        if (typeof result?.reply !== "string" || !result.reply.trim()) throw new Error("Missing reply");
+        const reply = result.reply.trim().slice(0, 500);
+        history.push({ question: draft, reply });
+        const line = document.createElement("li");
+        line.textContent = `You: ${draft} · Mira: ${reply}`;
+        transcript.append(line);
+        transcript.scrollTop = transcript.scrollHeight;
+        question.value = "";
+        clueUnlocked = result.clue_unlocked === true;
+        turns -= 1;
+        el("turns").textContent = `${turns} ${turns === 1 ? "turn" : "turns"} left.`;
+        status.textContent = clueUnlocked ? "Clue found. Search Mira's desk." :
+          turns ? `Mira: ${reply}` : `Mira: ${reply} The shift is over.`;
+      } catch (error) {
+        if (error?.code === "access_denied") status.textContent = "Sign-in canceled. Your question is still here.";
+        else if (error?.status === 429) status.textContent = error.retryAfterSeconds
+          ? `Mira is busy. Try again in ${error.retryAfterSeconds} seconds or use the local mock.`
+          : "Mira is busy. Try again later or use the local mock.";
+        else status.textContent = "Mira could not reply. Try again or use the local mock.";
+      } finally {
+        const finished = clueUnlocked || turns === 0;
+        ask.disabled = question.readOnly = local.disabled = finished;
+        el("replay").hidden = !finished;
+        (finished ? el("replay") : question).focus();
+      }
+    };
+  </script>
+</body>
+</html>
