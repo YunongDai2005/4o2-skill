@@ -2,7 +2,7 @@
 
 Let people sign in and run AI in your software without pasting an API key. Free, open, and non-commercial.
 
-This repository contains the public **4o2-connect** agent skill and runnable examples. The shared pool pays for bounded tasks such as summarizing one note or translating a selection. Your static app can ship without an auth server or billing proxy. [Try a note in the live demo](https://4o2.yulid.org/) · [View current capacity](https://4o2.org/pool)
+This repository contains the public **4o2-connect** agent skill and runnable examples. The shared pool is funded and maintained by the 4O2 project and invited supporters across official and open model APIs, routing each call to models matched to your app's task at no cost to you or your users. Use it for a bounded task such as summarizing one note or translating a selection. Your static app can ship without an auth server or billing proxy. [Try a note in the live demo](https://4o2.yulid.org/) · [View current capacity](https://4o2.org/pool)
 
 ## Run once on localhost
 
@@ -17,7 +17,7 @@ button.onclick = async () => {
 };
 ```
 
-To publish, paste your site or public GitHub URL into [Register](https://4o2.org/register), or send it to `POST /v1/dev/analyze` from private developer tooling. Review the inferred instructions. On your production origin use `O4O2.connect({appId})` and `ai.run(slotId, input, options)`. The CLI can generate `4o2.public.json` for the same integration. [Setup CLI](https://4o2.org/tools/setup.mjs) · [Setup guide](https://4o2.org/docs/setup.md)
+To publish, paste your site or public GitHub URL into [Register](https://4o2.org/register), or send it to `POST /v1/dev/analyze` from private developer tooling. Review the inferred instructions. On your production origin use `const ai = O4O2.connect({ appId, slotId })` and `await ai.run(input)` from the action button. To generate `4o2.public.json` from the terminal, verify the CLI’s SHA-256 digest before running it. [Setup CLI](https://4o2.org/tools/setup.mjs) · [Setup guide](https://4o2.org/docs/setup.md)
 
 ## Pick your platform
 
@@ -32,9 +32,13 @@ To publish, paste your site or public GitHub URL into [Register](https://4o2.org
 
 ## Privacy and fallback
 
-4O2 routes end-user input in memory. Gateway records and logs contain no inference prompts, images, completions or IP addresses. OpenAI and Google Gemini requests include upstream `store: false` so these calls do not create stored dashboard transcripts for supply-key holders. Provider abuse-monitoring policies still apply. Each app sees its own pairwise `sub`. Sign-in requests no email, phone or avatar. Feedback uses bounded ratings and categories. [Gateway health](https://4o2.org/health) · [OpenAI data controls](https://developers.openai.com/api/docs/guides/your-data) · [Gemini API logging](https://ai.google.dev/gemini-api/docs/logs-datasets)
+4O2 routes end-user input in memory. Gateway records and logs contain no inference prompts, images, completions or IP addresses. Requests to OpenAI and Google Gemini send `store: false` by default to disable storage of end-user inputs and outputs in provider dashboards. Provider abuse-monitoring policies still apply. Feedback uses bounded ratings and categories. [Gateway health](https://4o2.org/health) · [OpenAI data controls](https://developers.openai.com/api/docs/guides/your-data) · [Gemini API logging](https://ai.google.dev/gemini-api/docs/logs-datasets)
+
+Passkey sign-in verifies the user with their authenticator, which can be hardware-backed. A rolling limit on each grant helps prevent automated scripts from draining shared capacity and keeps it available for people using your app. Users can reuse one `4o2.org` passkey across all connected tools. Each app receives its own `sub`, so sign-in needs no email and gives apps no shared identifier for cross-app tracking.
 
 Keep the draft if the user cancels. Under policy version 14 each grant has a default 60,000-unit rolling hour including in-flight reservations. On `429 grant_hourly_budget`, show `Retry-After` and offer a local preview or later retry. If you support personal BYOK, make it a separate user action that sends the key directly to their provider and bills their account. Only the public app and task IDs belong in the client. [BYOK migration](https://4o2.org/docs/alternatives-to-byok.md)
+
+A saved task sample lets 4O2 check which models can handle your input and expected output. If a non-streaming answer is truncated or malformed, 4O2 can automatically try one backup model before returning the result.
 
 ## Install the agent skill
 

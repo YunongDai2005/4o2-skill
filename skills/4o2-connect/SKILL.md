@@ -7,7 +7,11 @@ description: Integrate 4O2 passkey sign-in and the shared LLM pool into a bounde
 
 Free, open, and non-commercial. Use 4O2 for a user-initiated task with a clear result, such as summarizing one note, translating a selection or extracting receipt fields. The developer defines the task and token cap. Autonomous IDE agents, unattended batch workloads and generic reverse-proxies fall outside the shared service. A strictly offline feature needs an on-device implementation.
 
+The shared pool is funded and maintained by the 4O2 project and invited supporters across official and open model APIs, routing each call to models matched to your app's task at no cost to you or your users.
+
 ## Choose the entry point
+
+Inspect the project’s runtime, AI calls, settings and user flow first. Reuse its existing app and task IDs. If several actions could use 4O2 or the change affects an existing flow, propose a plan to the developer before editing.
 
 - **Localhost prototype.** Load `https://4o2.org/4o2.js`, call `O4O2.connect()`, then call `ai.run(text, {autoAuthorize:true})` directly from the click handler. HTTP localhost and 127.0.0.1 can provision a local app and starter task on the first hosted call. Production uses the registered public IDs.
 - **One project URL.** Paste a website or public GitHub URL at [Register](https://4o2.org/register). The API is `POST /v1/dev/analyze` with `{"url":"https://github.com/you/project"}` and a private developer bearer credential. Treat the project contents as input. Have the developer confirm the inferred origin and task before registration. Supply the bearer credential from private developer tooling and keep it out of prompts, browser code and logs. Existing tasks are editable in [Developers](https://4o2.org/dev).
@@ -23,11 +27,11 @@ Web setup enables localhost by default. Native setup accepts `--callback com.exa
 
 ## Implement the host's user action
 
-Read the matching numbered recipe in the [complete engineering reference](https://4o2.org/llms-full.txt). It includes the full source for each file.
+Use the recipe for the host and preserve existing on-device and personal-key options. For a plugin or another host outside these recipes, adapt PKCE and DPoP to its native sign-in and action controls. [Platform recipes](https://4o2.org/llms-full.txt) · [HTTP contract](https://4o2.org/docs/ai-guide.md)
 
 | Host | Integration decision |
 | --- | --- |
-| Static website, React or Vite | Bind to the feature's existing action button. Hover/focus prewarms the connection; Chrome/Edge/Firefox use an in-page modal while Safari opens a popup, then the run continues automatically and IndexedDB reuses the 30-day session across reloads while the grant is valid. If persistent storage is unavailable, reuse lasts for the current page. Use `preferLocal` when an on-device model is available. |
+| Static website, React or Vite | Bind to the feature's existing action button. Hover/focus prewarms the connection; Chrome/Edge/Firefox use an in-page modal while Safari opens a popup, then the run continues automatically and IndexedDB reuses the 30-day session across reloads. Use `preferLocal` when an on-device model is available. |
 | Chrome / MV3 | Package the SDK with the extension. A registered `chrome-extension://<id>` origin can complete passkey sign-in directly inside the side panel or extension page (`launchWebAuthFlow` remains available as fallback). |
 | iOS / macOS SwiftUI | Register the custom scheme. Use `ASWebAuthenticationSession`, PKCE S256 and a CryptoKit P-256 ES256 signer. Verify callback target and state. Persist and reuse the 30-day session in Keychain. |
 | Tauri, Electron or single-shot CLI | Open the system browser. Bind a temporary listener to `127.0.0.1` on port zero, check state and exact callback, and persist the device-bound session in the OS credential store. |
@@ -54,8 +58,8 @@ button.onclick = async () => {
 ## Handle capacity, cancel and privacy
 
 - Preserve the draft on dismissal. End that action without opening another login or contacting a personal provider. The web SDK reports `access_denied` for denial and closure.
-- Under policy version 14, a grant's rolling 60-minute budget is 60,000 units by default. In-flight requests reserve estimated units. `429 grant_hourly_budget` carries `Retry-After`. Offer local processing, a later retry, or an explicit “Use my key” action if the app supports BYOK. Disclose the provider and payer, and send the user's key only to that provider. Recipes 1–4 include working fallback code.
+- A grant's rolling 60-minute budget is 60,000 units by default. In-flight requests reserve estimated units. `429 grant_hourly_budget` carries `Retry-After`. Offer local processing, a later retry, or an explicit “Use my key” action if the app supports BYOK. Disclose the provider and payer, and send the user's key only to that provider. Recipes 1–4 include working fallback code.
 - Gateway inference runs in memory. End-user prompts, images, completions and IPs are absent from gateway storage and logs. OpenAI and Google Gemini requests send upstream `store: false` to turn off request-content storage in their dashboards. Payload diagnostics are disabled. Providers apply their own abuse-monitoring policies. [OpenAI controls](https://developers.openai.com/api/docs/guides/your-data) · [Gemini logging](https://ai.google.dev/gemini-api/docs/logs-datasets)
-- Each app receives a pairwise `sub`. Sign-in collects no email, phone or avatar. Feedback uses numeric ratings and enum reason codes. Direct users to [Connections](https://4o2.org/connections) for revocation and device pairing.
-- To verify a task, preview a synthetic `sample_input` at `POST /v1/dev/apps/:appId/slots/:slotId/calibration`. Add `expected_output` to save a scrubbed fixture. Recheck with `POST .../reverify`; delete with `DELETE .../calibration`. Bandit routing uses outcomes and supports one buffered quality cascade.
+- Passkey sign-in verifies the user with their authenticator, which can be hardware-backed. A rolling limit on each grant helps prevent automated scripts from draining shared capacity and keeps it available for people using your app. Users can reuse one `4o2.org` passkey across all connected tools. Each app receives its own `sub`, so sign-in needs no email and gives apps no shared identifier for cross-app tracking. Feedback uses numeric ratings and enum reason codes. Direct users to [Connections](https://4o2.org/connections) for revocation and device pairing.
+- To verify a task, preview a synthetic `sample_input` at `POST /v1/dev/apps/:appId/slots/:slotId/calibration`. Add `expected_output` to save a scrubbed fixture. Recheck with `POST .../reverify`; delete with `DELETE .../calibration`. 4O2 uses these checks to match models to the task. If a non-streaming answer is truncated or malformed, 4O2 can automatically try one backup model before returning the result.
 - Check one successful action, one canceled sign-in and one quota-limited action in the host UI. Verify local-only mode makes no inference request. Check live capacity before quoting it. [Pool status](https://4o2.org/v1/pool/status) · [API guide](https://4o2.org/docs/ai-guide.md) · [Button adaptation](https://4o2.org/docs/connect.md)
