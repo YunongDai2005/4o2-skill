@@ -10,11 +10,17 @@ Add this to your Web export's HTML shell. In Godot 4, paste it into the Web expo
   (() => {
     const appId = undefined, slotId = undefined;
     let ai;
-    window.run4O2 = async (input, done) => {
+    const client = () => (ai ??= O4O2.connect({ appId, slotId }));
+    // Optional: check or complete sign-in on the title screen before fullscreen gameplay.
+    window.session4O2 = async (done) => done(JSON.stringify({ connected: Boolean(await client().getSession()) }));
+    window.connect4O2 = async (done) => {
+      try { await client().ensureAuthorized(); done(JSON.stringify({ ok: true })); }
+      catch (error) { done(JSON.stringify({ ok: false, code: error?.code ?? "request_failed" })); }
+    };
+    window.run4O2 = async (input, done, autoAuthorize = true) => {
       let result;
       try {
-        ai ??= O4O2.connect({ appId, slotId });
-        const { outputJson, outputText } = await ai.run(input, { autoAuthorize: true });
+        const { outputJson, outputText } = await client().run(input, { autoAuthorize });
         result = { ok: true, output: outputJson ?? outputText };
       } catch (error) {
         result = { ok: false, code: error?.code ?? "request_failed",
@@ -26,7 +32,7 @@ Add this to your Web export's HTML shell. In Godot 4, paste it into the Web expo
 </script>
 ```
 
-Call the bridge from a player action so the browser can open sign-in. Keep the question and game state in the engine. On `access_denied`, leave the draft in place. If `retryAfterSeconds` is positive, wait that long before offering a retry.
+You decide when sign-in appears: for fullscreen or story-heavy games, check `window.session4O2` on launch and call `window.connect4O2` from a title-screen or main-menu button (then pass `autoAuthorize = false` during gameplay so scenes are never interrupted); or call `window.run4O2` directly from an in-game player action. Keep the question and game state in the engine. On `access_denied`, leave the draft in place. If `retryAfterSeconds` is positive, wait that long before offering a retry.
 
 ## Godot 4 Web
 

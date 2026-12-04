@@ -31,10 +31,11 @@ Use the recipe for the host and preserve existing on-device and personal-key opt
 
 | Host | Integration decision |
 | --- | --- |
-| Static website, React or Vite | Bind to the feature's existing action button. Hover/focus prewarms the connection; Chrome/Edge/Firefox use an in-page modal while Safari opens a popup, then the run continues automatically and IndexedDB reuses the 30-day session across reloads. Use `preferLocal` when an on-device model is available. |
+| Games & immersive apps (Web, Godot, Unity, Steam/desktop) | Place sign-in on the title screen, main menu, or settings before entering fullscreen gameplay (`autoAuthorize: false`, check `await ai.getSession()` on launch so returning players continue silently, and call `await ai.ensureAuthorized()`—or native browser loopback—from a menu button) so `ai.run()` never interrupts gameplay mid-scene. |
+| Static website, React or Vite | Connect upfront in settings/onboarding or bind directly to the feature's existing action button. Hover/focus prewarms the connection; Chrome/Edge/Firefox use an in-page modal while Safari opens a popup, then the run continues automatically and IndexedDB reuses the 30-day session across reloads. Use `preferLocal` when an on-device model is available. |
 | Chrome / MV3 | Package the SDK with the extension. A registered `chrome-extension://<id>` origin can complete passkey sign-in directly inside the side panel or extension page (`launchWebAuthFlow` remains available as fallback). |
 | iOS / macOS SwiftUI | Register the custom scheme. Use `ASWebAuthenticationSession`, PKCE S256 and a CryptoKit P-256 ES256 signer. Verify callback target and state. Persist and reuse the 30-day session in Keychain. |
-| Tauri, Electron or single-shot CLI | Open the system browser. Bind a temporary listener to `127.0.0.1` on port zero, check state and exact callback, and persist the device-bound session in the OS credential store. |
+| Tauri, Electron, desktop game or single-shot CLI | Open the system browser from the app's main menu, settings, or first explicit command. Bind a temporary listener to `127.0.0.1` on port zero, check state and exact callback, and persist the 30-day device-bound session in the OS credential store so future launches run without prompting. |
 
 Use `openid` when only sign-in is needed and `openid invoke` for a hosted action. All UX defaults are optional (`uxMode: "modal" | "popup"`, `prewarm: false`, `attribution: "#el"` for a quiet passive `powered by 4o2.org` end-user mark, or `attribution: false` to hide the modal footer; use `ensureAuthorized()`, `await ai.getSession()` and `disconnect()` for custom UI). For a static production page:
 
