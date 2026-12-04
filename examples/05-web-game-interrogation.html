@@ -63,6 +63,7 @@
           "Return JSON with a string reply and boolean clue_unlocked, true only when you reveal the drawer. " +
           JSON.stringify({ previousTurns: history, question: draft });
         if (!useMock) ai ??= O4O2.connect({ appId, slotId });
+        // If your title screen calls ai.ensureAuthorized(), set autoAuthorize: false here.
         const result = useMock ? mock(draft) : unpack(await ai.run(input, { autoAuthorize: true }));
         if (typeof result?.reply !== "string" || !result.reply.trim()) throw new Error("Missing reply");
         const reply = result.reply.trim().slice(0, 500);
@@ -79,8 +80,8 @@
           turns ? `Mira: ${reply}` : `Mira: ${reply} The shift is over.`;
       } catch (error) {
         if (error?.code === "access_denied") status.textContent = "Sign-in canceled. Your question is still here.";
-        else if (error?.status === 429) status.textContent = error.retryAfterSeconds
-          ? `Mira is busy. Try again in ${error.retryAfterSeconds} seconds or use the local mock.`
+        else if (error?.status === 429) status.textContent = error.retryAfterSeconds > 0
+          ? `Mira is busy. Try again in ${error.retryAfterSeconds}s or use the local mock.`
           : "Mira is busy. Try again later or use the local mock.";
         else status.textContent = "Mira could not reply. Try again or use the local mock.";
       } finally {

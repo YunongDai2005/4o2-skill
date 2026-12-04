@@ -38,9 +38,13 @@ You decide when sign-in appears: for fullscreen or story-heavy games, check `win
 
 Attach [the GDScript wrapper](godot4_web_4o2.gd) to a node and call `ask(question)` from your game's action button. Connect the `completed` signal to read the result dictionary and advance the turn on success. Keep the node alive until the response returns.
 
+For title-screen sign-in, call `connect_4o2()` from the menu button and read its result from `completed`. During gameplay, call `ask(question, false)` to keep any sign-in prompt in the menu.
+
 ## Unity WebGL
 
 Copy [the plug-in](unity_webgl_4o2.jslib) to `Assets/Plugins/WebGL/`. Save this as `O4O2Dialogue.cs` and attach it to an active GameObject with a unique name. Call `Ask(question)` from your game's action button and subscribe to `Completed` to read the JSON result. Keep the GameObject active and its name stable until the response returns.
+
+For title-screen sign-in, disable **Auto Authorize** in the Inspector and bind your menu button to `Connect4O2()`. Its result also arrives via `Completed`.
 
 ```csharp
 using System;
@@ -50,11 +54,14 @@ using UnityEngine;
 public class O4O2Dialogue : MonoBehaviour
 {
     public event Action<string> Completed;
+    [SerializeField] private bool autoAuthorize = true;
     private bool pending;
 
     #if UNITY_WEBGL && !UNITY_EDITOR
     [DllImport("__Internal")]
-    private static extern void O4O2_Run(string target, string question);
+    private static extern void O4O2_RunWithOptions(string target, string question, int autoAuthorize);
+    [DllImport("__Internal")]
+    private static extern void O4O2_Connect(string target);
     #endif
 
     public void Ask(string question)
@@ -62,7 +69,18 @@ public class O4O2Dialogue : MonoBehaviour
         if (pending || string.IsNullOrWhiteSpace(question)) return;
         #if UNITY_WEBGL && !UNITY_EDITOR
         pending = true;
-        O4O2_Run(gameObject.name, question);
+        O4O2_RunWithOptions(gameObject.name, question, autoAuthorize ? 1 : 0);
+        #else
+        On4O2Result("{\"ok\":false,\"code\":\"web_only\"}");
+        #endif
+    }
+
+    public void Connect4O2()
+    {
+        if (pending) return;
+        #if UNITY_WEBGL && !UNITY_EDITOR
+        pending = true;
+        O4O2_Connect(gameObject.name);
         #else
         On4O2Result("{\"ok\":false,\"code\":\"web_only\"}");
         #endif

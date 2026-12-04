@@ -6,19 +6,33 @@ var _pending := false
 var _callback: JavaScriptObject
 
 
-func ask(question: String) -> void:
-	if _pending or question.strip_edges().is_empty():
+func ask(question: String, auto_authorize: bool = true) -> void:
+	if question.strip_edges().is_empty():
 		return
+	var window := _begin("run4O2")
+	if window != null:
+		window.run4O2(question, _callback, auto_authorize)
+
+
+func connect_4o2() -> void:
+	var window := _begin("connect4O2")
+	if window != null:
+		window.connect4O2(_callback)
+
+
+func _begin(method: String) -> JavaScriptObject:
+	if _pending:
+		return null
 	if not OS.has_feature("web"):
 		completed.emit({"ok": false, "code": "web_only"})
-		return
+		return null
 	var window := JavaScriptBridge.get_interface("window")
-	if window == null or window.run4O2 == null:
+	if window == null or window[method] == null:
 		completed.emit({"ok": false, "code": "bridge_unavailable"})
-		return
+		return null
 	_pending = true
 	_callback = JavaScriptBridge.create_callback(_on_result)
-	window.run4O2(question, _callback)
+	return window
 
 
 func _on_result(args: Array) -> void:
