@@ -59,5 +59,6 @@ npx skills add YunongDai2005/4o2-skill
 | [Node API and MCP](examples/03-node-api-and-mcp.mjs) | Run `node examples/03-node-api-and-mcp.mjs` with Node 22+. A private `O4O2_OWNER_TOKEN` enables the optional owner-only MCP call. |
 | [HTML5 interrogation game](examples/05-web-game-interrogation.html) | Play up to four turns with a local mock or a hosted NPC. Use the [task schema](examples/game-engines/README.md#interrogation-task) when publishing. |
 | [Godot 4 Web and Unity WebGL](examples/game-engines/README.md) | Copy a browser bridge and follow the itch.io setup steps. |
+| [Single-file GitHub Pages template](https://github.com/YunongDai2005/single-file-ai-html) | Click **Use this template** to publish one `index.html` AI tool on GitHub Pages with no backend. |
 
 [MIT license](LICENSE)
