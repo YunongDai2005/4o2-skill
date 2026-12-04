@@ -5,7 +5,7 @@ description: Integrate 4O2 sign-in and the shared LLM pool into any human-driven
 
 # Update your BYOK · 4O2 Connect
 
-Free, open, and non-commercial. Use 4O2 for any user- or player-initiated AI interaction in your software—from in-game NPC dialogue, dynamic story events and creative generation to web apps, extensions, native apps or utilities. Your registered instructions define the role or task (`messages` conversation history, streaming SSE and structured `outputJson` are all supported), and any engine or runtime can connect over HTTP. Only autonomous IDE coding loops, unattended background batches and raw reverse-proxies fall outside the shared service. A strictly offline feature needs an on-device implementation.
+Free, open, and non-commercial. Test on localhost, then publish straight to real players and users—4O2 is built for software you put in people's hands, not for developer coding tools, unattended background batches or raw API resale. Use it for any user- or player-initiated AI interaction in your software—from in-game NPC dialogue, dynamic story events and creative generation to web apps, extensions, native apps or utilities. Your registered instructions define the role or task (`messages` conversation history, streaming SSE and structured `outputJson` are all supported), and any engine or runtime can connect over HTTP. A strictly offline feature needs an on-device implementation.
 
 The shared pool is funded and maintained by the 4O2 project and invited supporters across official and open model APIs, routing each call to models matched to your app's task at no cost to you or your users.
 
