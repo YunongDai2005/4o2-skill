@@ -9,7 +9,7 @@ You are integrating `4o2.org` (free, open, non-commercial shared LLM pool) on be
 
 ## Service Boundary & Two-Tier Onboarding (Check First)
 
-4O2 is free, open, and non-commercial. Independent creators accepting tips ("Buy Me a Coffee", itch.io pay-what-you-want) or selling their game or software are welcome; reselling 4O2 capacity as an API or paid AI tier is prohibited. Instead of policing app categories at the door, 4O2 enforces physical backend guardrails (~8KB input envelope, explicit `max_tokens_cap`, DPoP + adaptive budgets; autonomous multi-step coding loops and unattended bulk batch jobs do not fit):
+4O2 itself is a free, open, and non-commercial service (zero fees, zero revenue share). Free projects, tips ("Buy Me a Coffee", itch.io pay-what-you-want), ordinary ads, and one-time paid indie games or tools are all welcome; the only commercial rule is **never sell 4O2 capacity itself** (no per-call charges, paid AI subscription tiers, or API resale). Instead of policing app categories at the door, 4O2 enforces physical backend guardrails (~8KB input envelope, explicit `max_tokens_cap`, DPoP + adaptive budgets; autonomous multi-step coding loops and unattended bulk batch jobs do not fit):
 
 - **Tier 0 — Open-Origin Task (`url` omitted):** `POST https://4o2.org/v1/dev/setup` with `{"name":"...","task":"..."}` returns a `slot_id` (`taskId`) that runs silently from **any** origin, `localhost`, `file://`, Unity/Godot mod, Python script, or Raspberry Pi exclusively on zero-marginal-cash cyclic pools.
 - **Tier 1 — Public Project URL (`url` supplied):** Supplying `"url":"https://..."` (website, GitHub, itch.io, or store URL) unlocks full multi-pool routing, crowd-scaled quotas, and Passkey OAuth (`keep()` / `save()` / `load()`).

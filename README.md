@@ -1,6 +1,6 @@
 # Skip the API-key prompt · 4O2
 
-Run AI in the games, tools, and installations you build, without politely asking every visitor to bring an API key. Our public pool covers the calls, you keep your rent, and we store zero prompts. Free, open, and non-commercial (independent creators accepting tips or selling their work are welcome; reselling 4O2 capacity as an API is prohibited).
+Run AI in the games, tools, and installations you build, without politely asking every visitor to bring an API key. Our public pool covers the calls so you never foot the API bill, and we store zero prompts because we have no interest in reading them. 4O2 itself is free, open, and non-commercial: free projects, tips, ads, and paid indie games or tools are all welcome, as long as you don't charge per AI call, sell paid AI subscriptions, or resell 4O2 as an API.
 
 This repository contains the public **4o2-connect** agent skill and runnable examples. The shared pool is funded and maintained by the 4O2 project and invited supporters across official and open model APIs, routing each call to models matched to your app's task at no cost to you or your users. Your static page, mod, or hardware script can ship without an auth server or billing proxy. [Play live works](https://4o2.org/explore) · [View current capacity](https://4o2.org/pool)
 
