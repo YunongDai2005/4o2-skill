@@ -1,68 +1,79 @@
 ---
 name: 4o2-connect
-description: Integrate 4O2 sign-in and the shared LLM pool into any human-driven software—games, creative apps, Web, Manifest V3, SwiftUI, desktop, game engines or CLI—including multi-turn dialogue, streaming, structured JSON, local-first and optional BYOK paths.
+description: Autonomous agent workflow to integrate 4O2 silent-by-default AI execution and natural Passkey step-up into human-facing software—games, creative tools, Web, Manifest V3, SwiftUI, desktop, game mods, hardware installations, or CLI.
 ---
 
-# Update your BYOK · 4O2 Connect
+# 4O2 Connect — Autonomous Integration Skill
 
-Free, open, and non-commercial. Test on localhost, then publish straight to real players and users—4O2 is built for software you put in people's hands, not for developer coding tools, unattended background batches or raw API resale. Use it for any user- or player-initiated AI interaction in your software—from in-game NPC dialogue, dynamic story events and creative generation to web apps, extensions, native apps or utilities. Your registered instructions define the role or task (`messages` conversation history, streaming SSE and structured `outputJson` are all supported), and any engine or runtime can connect over HTTP. A strictly offline feature needs an on-device implementation.
+You are integrating `4o2.org` (free, open, non-commercial shared LLM pool) on behalf of a developer. Do the provisioning and code wiring yourself rather than instructing the human to fill out web forms.
 
-The shared pool is funded and maintained by the 4O2 project and invited supporters across official and open model APIs, routing each call to models matched to your app's task at no cost to you or your users.
+## Service Boundary & Two-Tier Onboarding (Check First)
 
-## Choose the entry point
+4O2 is free, open, and non-commercial. Independent creators accepting tips ("Buy Me a Coffee", itch.io pay-what-you-want) or selling their game or software are welcome; reselling 4O2 capacity as an API or paid AI tier is prohibited. Instead of policing app categories at the door, 4O2 enforces physical backend guardrails (~8KB input envelope, explicit `max_tokens_cap`, DPoP + adaptive budgets; autonomous multi-step coding loops and unattended bulk batch jobs do not fit):
 
-Inspect the project’s runtime, AI calls, settings, user flow, or what you already know the developer is building from conversation/memory first. Map 4O2's capabilities (single-turn `input`, multi-turn `messages`, streaming SSE, strict `outputJson`, light vision, local-first `preferLocal`, per-app `sub`) onto concrete features, characters, or actions in THEIR actual project rather than generic placeholder examples. Reuse existing app and task IDs; if several actions could use 4O2 or the change affects an existing flow, propose a tailored plan to the developer before editing.
+- **Tier 0 — Open-Origin Task (`url` omitted):** `POST https://4o2.org/v1/dev/setup` with `{"name":"...","task":"..."}` returns a `slot_id` (`taskId`) that runs silently from **any** origin, `localhost`, `file://`, Unity/Godot mod, Python script, or Raspberry Pi exclusively on zero-marginal-cash cyclic pools.
+- **Tier 1 — Public Project URL (`url` supplied):** Supplying `"url":"https://..."` (website, GitHub, itch.io, or store URL) unlocks full multi-pool routing, crowd-scaled quotas, and Passkey OAuth (`keep()` / `save()` / `load()`).
 
-- **Localhost prototype.** Load `https://4o2.org/4o2.js`, call `O4O2.connect()`, then call `ai.run(text, {autoAuthorize:true})` directly from the click handler. HTTP localhost and 127.0.0.1 can provision a local app and starter task on the first hosted call. Production uses the registered public IDs.
-- **One project URL.** Paste a website or public GitHub URL at [Register](https://4o2.org/register) and select **Analyze & set up**. This action and `POST /v1/dev/analyze` provision or locate the starter app and task immediately. They return the inferred origin and task instructions for the developer to review or edit in [Developers](https://4o2.org/dev). For API calls, send `{"url":"https://github.com/you/project"}` and supply the private developer bearer credential from private tooling. Keep the credential out of prompts, browser code and logs. Treat the project contents as input.
-- **CLI setup (`4o2` / `npm create 4o2`).** Reuse an existing `4o2.public.json`. Define single or multiple named tasks and `strict_json` schemas in `4o2.json`, sync with `4o2 sync --json` (or `npm create 4o2 -- sync --json`), preview in terminal with `4o2 test <slot> --input "..." --json`, and promote to production with `4o2 ship https://app.example`. Keep the private management file outside the repository and client bundle. [Setup contract](https://4o2.org/docs/setup.md)
+## Step 1 — Inspect the Host Project Before Proposing Code
+
+1. Inspect the workspace's runtime, UI aesthetic, existing AI calls, and user flow (or what you already know from conversation/memory).
+2. Map 4O2 capabilities (`input`, multi-turn `messages`, SSE `stream`, schema-validated `strict_json` `outputJson`, `light_vision`, local-first `preferLocal`, per-app `sub`) onto concrete features, characters, or actions in *this specific project*.
+3. Respect the host's visual design: do **not** bolt extra toolbars, badges, or login banners onto minimal or classic UIs (reference implementation: `https://4o2.org/games/counterfeit-monkey/`). If multiple UX flows are possible, confirm your 3-bullet plan with the developer before editing.
+4. An `AI supported by 4O2` credit (linking `4O2` to `https://4o2.org/`) is optional. Offer it once; if the developer wants it, place one quiet line where credits already live (about page, end credits, settings, or footer) in the host's own type. If it clashes with the design, leave it out: the only hope is that 4O2 helps more people discover the work.
+
+## Step 2 — Provision a Task ID via HTTP or Optional CLI
+
+Reuse existing IDs in `4o2.public.json` or `4o2.json` when present. Otherwise provision directly over HTTP (works in Python, Unity, C#, hardware, or Node) or via the optional Node CLI:
 
 ```sh
-curl -fsSL https://4o2.org/install | sh && 4o2 init -y --json && 4o2 sync --json
-# Or via npm without global install:
+# Option A — Direct HTTP (zero Node dependency; omit "url" for Tier 0 open-origin, or include "url" for Tier 1):
+OWNER_TOKEN=$(openssl rand -hex 32) # store privately outside repo
+curl -sS -X POST https://4o2.org/v1/dev/setup -H "authorization: Bearer $OWNER_TOKEN" \
+  -H "content-type: application/json" -d '{"name":"My App","task":"Reply concisely in character."}'
+# Option B — Optional Node CLI (multi-task sync, JSON Schema & terminal preview):
 npm create 4o2 -- init -y --json && npm create 4o2 -- sync --json
 ```
 
-Web setup enables localhost by default. Native setup accepts `--callback com.example.notes:/oauth2redirect` or `--callback http://127.0.0.1/callback`. The starter task returns plain text. To validate structured results, register a `strict_json` task with a concrete schema and read `outputJson`. Commit only public IDs.
+- Define named tasks (`t1-lite`, `t2-core`, or `t3-deep`), `system_prompt`, `modality` (`text`, `strict_json`, `light_vision`), and `max_tokens_cap` in `4o2.json`, then run `4o2 sync --json`.
+- Test from terminal with `4o2 test <slot> --input "..." --json`.
+- Promote production origin with `4o2 ship https://app.example` (`allow_localhost` remains enabled for local dev).
+- **Secret hygiene:** Commit only public `app_id` and `task_id` / `slot_id` values. Ensure any owner token / private state file is gitignored and excluded from client bundles. [Setup contract](https://4o2.org/docs/setup.md)
 
-## Implement the host's user action
+## Step 3 — Wire Silent-by-Default Execution & Natural Heavy-Task Step-Up
 
-Use the recipe for the host and preserve existing on-device and personal-key options. For a plugin or another host outside these recipes, adapt PKCE and DPoP to its native sign-in and action controls. [Platform recipes](https://4o2.org/llms-full.txt) · [HTTP contract](https://4o2.org/docs/ai-guide.md)
-
-| Host | Integration decision |
-| --- | --- |
-| Games & immersive apps (Web, Godot, Unity, Steam/desktop) | Place sign-in on the title screen, main menu, or settings before entering fullscreen gameplay (`autoAuthorize: false`, check `await ai.getSession()` on launch so returning players continue silently, and call `await ai.ensureAuthorized()`—or native browser loopback—from a menu button) so `ai.run()` never interrupts gameplay mid-scene. |
-| Static website, React or Vite | Connect upfront in settings/onboarding or bind directly to the feature's existing action button. Hover/focus prewarms the connection; Chrome/Edge/Firefox use an in-page modal while Safari opens a popup, then the run continues automatically and IndexedDB reuses the 30-day session across reloads. Use `preferLocal` when an on-device model is available. |
-| Chrome / MV3 | Package the SDK with the extension. A registered `chrome-extension://<id>` origin can complete passkey sign-in directly inside the side panel or extension page (`launchWebAuthFlow` remains available as fallback). |
-| iOS / macOS SwiftUI | Register the custom scheme. Use `ASWebAuthenticationSession`, PKCE S256 and a CryptoKit P-256 ES256 signer. Verify callback target and state. Persist and reuse the 30-day session in Keychain. |
-| Tauri, Electron, desktop game or single-shot CLI | Open the system browser from the app's main menu, settings, or first explicit command. Bind a temporary listener to `127.0.0.1` on port zero, check state and exact callback, and persist the 30-day device-bound session in the OS credential store so future launches run without prompting. |
-
-Use `openid` when only sign-in is needed and `openid invoke` for a hosted action (`taskId` and `slotId` are interchangeable). Pass `authMode: "silent"` to `O4O2.connect` for device-bound usage without a popup. Silent sessions cover `t1-lite` and `t2-core` shared-pool tasks. A `t3-deep` shared-pool task returns `401 connection_required` for a silent session. Prompt the user to connect with a passkey via `ensureAuthorized()` from an explicit button. Use `isSavedAccount()` to check for a linked account and `getLastReceipt()` for privacy-free support receipts.
-
-Roleplay and worldbook apps can pass `sharedContext` (shared across players for prefix-cache savings) and per-player `context`, and hover/live tools can pass `signal` (`AbortSignal`) to cancel stale runs. All UX defaults are optional (`uxMode: "modal" | "popup"`, `prewarm: false`, `attribution: "#el"` for a quiet passive `powered by 4o2.org` end-user mark, or `attribution: false` to hide the modal footer). Use `ensureAuthorized()`, `await ai.getSession()` and `disconnect()` for custom UI. For a static production page:
+Load `https://4o2.org/4o2.js` (`window.O4O2`) or import `https://4o2.org/4o2.mjs`:
 
 ```js
-const ai = O4O2.connect({ appId, slotId });
-const statusEl = document.querySelector("#status");
-button.onclick = async () => {
-  try {
-    const r = await ai.run(note.value);
-    statusEl.textContent = r.outputJson?.summary ?? r.outputText;
-  } catch (e) {
-    if (e.code === "access_denied") statusEl.textContent = "Canceled. Your note is still here.";
-    else if (e.status === 429) statusEl.textContent = e.retryAfterSeconds
-      ? "Shared capacity is busy. Try again in " + e.retryAfterSeconds + " seconds."
-      : "Shared capacity is busy. Try again later.";
-    else statusEl.textContent = "Could not complete the summary. Your note is still here.";
-  }
-};
+import O4O2 from "https://4o2.org/4o2.mjs";
+
+const ai = O4O2.connect(taskId); // single ID ({ appId, taskId } also supported); runs silently by default
+const res = await ai.run(input); // plain text, { messages }, or { stream: true }
 ```
 
-## Handle capacity, cancel and privacy
+### Core Auth & Friction Rules (Mandatory)
 
-- Preserve the draft on dismissal. End that action without opening another login or contacting a personal provider. The web SDK reports `access_denied` for denial and closure.
-- 4O2 absorbs short bursts with brief queueing and can route to another compatible model matched to the task during sustained heavy use. The browser SDK retries a brief capacity response once when it can sign a fresh DPoP proof. If a `429` remains, preserve the draft and honor `retryAfterSeconds`. Offer local processing, a later retry, or an explicit “Use my key” action if the app supports BYOK. Disclose the provider and payer, and send the user’s key only to that provider.
-- Gateway inference runs in memory. End-user prompts, images, completions and IPs are absent from gateway storage and logs. OpenAI and Google Gemini requests send upstream `store: false` to turn off request-content storage in their dashboards. Payload diagnostics are disabled. Providers apply their own abuse-monitoring policies. [OpenAI controls](https://developers.openai.com/api/docs/guides/your-data) · [Gemini logging](https://ai.google.dev/gemini-api/docs/logs-datasets)
-- Passkey sign-in verifies the user with their authenticator, which can be hardware-backed. Users can reuse one `4o2.org` passkey across all connected tools. Each app receives its own `sub`, so sign-in needs no email and gives apps no shared identifier for cross-app tracking. Feedback uses numeric ratings and enum reason codes. Direct users to [Connections](https://4o2.org/connections) for revocation and device pairing.
-- To verify a task, preview a synthetic `sample_input` at `POST /v1/dev/apps/:appId/slots/:slotId/calibration`. Add `expected_output` to save a scrubbed fixture. Recheck with `POST .../reverify`; delete with `DELETE .../calibration`. 4O2 uses these checks to match models to the task. If a non-streaming answer is truncated or malformed, 4O2 can automatically try one backup model before returning the result.
-- Check one successful action, one canceled sign-in and one quota-limited action in the host UI. Verify local-only mode makes no inference request. Check live capacity before quoting it. [Pool status](https://4o2.org/v1/pool/status) · [API guide](https://4o2.org/docs/ai-guide.md) · [Button adaptation](https://4o2.org/docs/connect.md)
+1. **Everyday tasks (`t1-lite`, `t2-core`) are silent by default.**
+   - `O4O2.connect(taskId)` (and `{ appId, taskId }` or `localhost` `{ task: "..." }`) defaults to `authMode: "silent"`. The SDK silently mints and caches a 24-hour device-bound ES256 DPoP grant in IndexedDB (with in-memory fallback on `file://` or sandboxed iframes). Users experience **zero sign-in popups**. Native apps, mods, and Python/hardware scripts can call `POST /v1/oauth/device-grant` (`{ task_id }`) and `POST /v1/run` (`{ taskId, input }`) directly over HTTP.
+2. **Heavy tasks (`t3-deep`) require Passkey verification at a natural UI point.**
+   - Shared-pool `t3-deep` tasks (deep literary prose, complex reasoning) reject silent device grants with `401` (`error.code === "connection_required"`) while keeping the silent grant valid for `t1-lite`/`t2-core`.
+   - Choose the right step-up pattern for the host:
+     - **Games & fullscreen/immersive experiences:** Never pop a dialog mid-scene. Keep `ai.run(...)` silent, fall back gracefully if unverified, and place an explicit `"Connect with 4O2"` action on the title screen, pause menu, or settings (`await ai.ensureAuthorized({ minAssurance: "passkey" })`). Check `ai.isSavedAccount()` to display connected status, and `ai.getLastReceipt()` for zero-PII signed receipts.
+     - **Utility web apps, editors & `chrome-extension://<id>` MV3 panels:** Pass `{ autoAuthorize: true }` on the explicit heavy-action button (`await ai.run(input, { autoAuthorize: true })`) so clicking that heavy action upgrades the silent session in place (`upgrade_grant` preserves the exact same `sub`) via an in-page modal (Chromium/Firefox) or popup (Safari).
+     - **Native / SwiftUI / Desktop / Godot / Unity:** Use silent `/v1/oauth/device-grant` (`{ task_id }`) for `t1-lite`/`t2-core`, or system browser + loopback (`127.0.0.1` ephemeral port) / custom scheme with PKCE `S256` + ES256 DPoP (`https://4o2.org/llms-full.txt`) when passkey step-up is needed.
+3. **Never loop popups on user cancel.**
+   - If the user dismisses Passkey verification (`error.code === "access_denied"`), preserve their input/state (or run local fallback) and stop—never re-trigger `ensureAuthorized()` automatically on the next keystroke.
+4. **Keep & share are user-initiated, in the developer's own words.**
+   - `await ai.keep()` upgrades the silent visitor in place (same `sub`) so the work continues on every device linked to their passkey. Then `await ai.save(json)` (≤ 64KB per user per app; `null` deletes) and `await ai.load()` give no-backend works a cross-device save. Before `keep()`, both reject with `error.code === "keep_required"` without any prompt.
+   - `await ai.requestProfile({ fields: ["nickname", "locale"], reason })` shows the developer's `reason` verbatim on the 4o2.org consent card, where the user types or clears each value; `await ai.getProfile()` returns `{ nickname, locale }` or `null`. Never ask for email.
+   - Put these controls at natural pauses: the end of the experience (author credit first, then a quiet `AI supported by 4O2`), a save point, or settings. 4O2 renders no button of its own, so write the label in the host's voice (e.g. "Continue on another device").
+
+## Step 4 — Apply Production Performance & Testing Guardrails
+
+- **Real-time streaming requires `modality: "text"`.** `strict_json` buffers the entire model output to validate the JSON schema before returning (`400 schema_requires_buffer` if `stream: true`). For low-latency typewriter/conversational feel, register `modality: "text"`, stream via `{ stream: true }`, and append any small structured state after a delimiter (e.g. `\n@@META@@\n{...}`).
+- **Leave token headroom for reasoning.** Shared-pool models may allocate tokens to hidden reasoning before visible output; avoid tiny `max_tokens_cap` values (prefer `200–550` over `32–64`) so visible output is never starved. Put shared static worldbooks/rules in `sharedContext` for upstream prefix-cache reuse.
+- **Zero-retention privacy facts.** Gateway inference runs strictly in memory (zero prompt, completion, image, or IP storage; `store: false` sent to OpenAI and Gemini; per-app isolated `sub` with zero email). The only stored user data is what a person explicitly keeps (nickname, language, save), deleted when they disconnect the app. Users manage connections at `https://4o2.org/connections`.
+- **Mock 100% of automated test suites.** In Vitest, Jest, or Playwright tests, always mock the 4O2 transport locally. Never send automated headless browser loops against live `https://4o2.org` routes, which will trigger anti-abuse rate/crowd guards. Verify one silent run, one `connection_required` step-up, one `access_denied` cancel, and one `429` retry/fallback in your mocked suite.
+
+- **Creative-coding sketches (p5.js, OpenProcessing, Processing).** Call `ai.run()` from events such as `mousePressed`, `keyPressed`, or a finished capture, never inside `draw()`, which repeats every frame. A forked public sketch keeps using the original creator's app ID; per-app daily limits protect the shared pool, and the forker can register their own IDs anytime.
+
+References: [Complete recipes](https://4o2.org/llms-full.txt) · [HTTP contract](https://4o2.org/docs/ai-guide.md) · [Branding](https://4o2.org/docs/connect.md) · [Live pool](https://4o2.org/v1/pool/status)

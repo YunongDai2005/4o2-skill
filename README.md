@@ -1,29 +1,29 @@
-# Update your BYOK · 4O2
+# Skip the API-key prompt · 4O2
 
-Let people sign in and run AI in your software without pasting an API key. Free, open, and non-commercial.
+Run AI in the games, tools, and installations you build, without politely asking every visitor to bring an API key. Our public pool covers the calls, you keep your rent, and we store zero prompts. Free, open, and non-commercial (independent creators accepting tips or selling their work are welcome; reselling 4O2 capacity as an API is prohibited).
 
-This repository contains the public **4o2-connect** agent skill and runnable examples. The shared pool is funded and maintained by the 4O2 project and invited supporters across official and open model APIs, routing each call to models matched to your app's task at no cost to you or your users. Use it for a bounded task such as summarizing one note or translating a selection. Your static app can ship without an auth server or billing proxy. [Try a note in the live demo](https://4o2.yulid.org/) · [View current capacity](https://4o2.org/pool)
+This repository contains the public **4o2-connect** agent skill and runnable examples. The shared pool is funded and maintained by the 4O2 project and invited supporters across official and open model APIs, routing each call to models matched to your app's task at no cost to you or your users. Your static page, mod, or hardware script can ship without an auth server or billing proxy. [Play live works](https://4o2.org/explore) · [View current capacity](https://4o2.org/pool)
 
-## Run once on localhost
+## Run once on localhost or with one task ID
 
-Serve the examples with `python3 -m http.server 8000 --bind 127.0.0.1` from the repository root and open the [quickstart](http://127.0.0.1:8000/examples/00-five-line-quickstart.html). Leave both ID fields empty. The first hosted click provisions the development app and task and opens passkey sign-in. The example uses the optional passive `powered by 4o2.org` mark. A local preview works before sign-in.
+Serve the examples with `python3 -m http.server 8000 --bind 127.0.0.1` from the repository root and open the [quickstart](http://127.0.0.1:8000/examples/00-five-line-quickstart.html). On `localhost`, pass `{ task: "..." }` to run silently with zero registration, or pass a single `taskId` from [Register](https://4o2.org/register) (project URL optional):
 
 ```js
 // Load https://4o2.org/4o2.js in the page.
-const ai = O4O2.connect();
+const ai = O4O2.connect("your-task-id"); // or { task: "Summarize concisely." } on localhost
 button.onclick = async () => {
-  const result = await ai.run(note.value, { autoAuthorize: true });
+  const result = await ai.run(note.value);
   summary.textContent = result.outputText;
 };
 ```
 
-To publish, paste your site or public GitHub URL into [Register](https://4o2.org/register), or send it to `POST /v1/dev/analyze` from private developer tooling. Review the inferred instructions. On your production origin use `const ai = O4O2.connect({ appId, slotId })` and `await ai.run(input)` from the action button. To generate `4o2.public.json` from the terminal, verify the CLI’s SHA-256 digest before running it. [Setup CLI](https://4o2.org/tools/setup.mjs) · [Setup guide](https://4o2.org/docs/setup.md)
+Tasks created without a project URL run silently from any origin, `file://`, mod, or HTTP script on zero-marginal-cash cyclic pools. Adding a public website, GitHub, or itch.io URL at [Register](https://4o2.org/register) (or `/dev`) unlocks full multi-pool routing, crowd-scaled quotas, and cross-device passkey saves (`ai.keep()`). Optional terminal CLI: [Setup guide](https://4o2.org/docs/setup.md).
 
 ## Pick your platform
 
 | Platform | What the complete recipe includes |
 | --- | --- |
-| Static web / React / Vite | Existing action-button binding, hover prewarm, in-page modal (Safari popup fallback), 30-day IndexedDB silent reuse, optional passive `powered by 4o2.org` mark, `preferLocal`, and optional BYOK on 429. |
+| Static web / React / Vite | Single-ID silent connection (`O4O2.connect("your-task-id")`), hover prewarm, 24h DPoP silent device grants, optional `ai.keep()` passkey cross-device saves, optional `AI supported by 4O2` credit, and `preferLocal`. |
 | HTML5 games / Godot Web / Unity WebGL | A single-file NPC game and browser bridges for player-initiated dialogue. Use `https://<creator>.itch.io/<game>` as the project URL at [Register](https://4o2.org/register). |
 | Chrome extension / Manifest V3 | Packaged SDK, extension CSP, and direct in-panel `chrome-extension://<id>` passkey sign-in (`launchWebAuthFlow` fallback). |
 | iOS / macOS SwiftUI | `ASWebAuthenticationSession`, CryptoKit P-256, PKCE S256, a device-bound token and a signed request. |
