@@ -310,7 +310,7 @@ async function choose(index) {
   }
 
   pending = true;
-  setArtwork(local, "Tuning the folds…");
+  setArtwork(local, "Asking 4O2…");
   const input = JSON.stringify({ current: currents[currentChoice], fold: folds[foldChoice] });
   try {
     const sdk = await loadSDK();
@@ -319,7 +319,7 @@ async function choose(index) {
       silent: true,
       autoAuthorize: false,
       maxTokens: 512,
-      signal: AbortSignal.timeout(9000),
+      signal: AbortSignal.timeout(25000),
     });
     setArtwork(readParameters(result), "Parameters from 4O2");
   } catch (error) {
