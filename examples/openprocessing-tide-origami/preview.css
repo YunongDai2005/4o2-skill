@@ -1,0 +1,14 @@
+html, body {
+  margin: 0;
+  background: #f3ebdb;
+}
+
+canvas {
+  display: block;
+  margin: 0 auto;
+}
+
+canvas:focus-visible {
+  outline: 2px solid #a54e32;
+  outline-offset: -2px;
+}

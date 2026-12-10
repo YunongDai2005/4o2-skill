@@ -5,40 +5,37 @@
 <title>Summarize a note · 4O2 quickstart</title>
 <body style="font: 1rem/1.6 system-ui,sans-serif; max-width: 40rem; margin: 3rem auto; padding: 0 1rem">
   <h1>Summarize a note</h1>
-  <p>On localhost, leave the IDs empty. A hosted summary uses the shared pool. The preview stays on this device.</p>
-  <label>App ID <input id="app" placeholder="Optional on localhost"></label>
-  <label>Task ID <input id="slot" placeholder="Optional on localhost"></label>
+  <p>On localhost, leave the task ID empty. A hosted summary uses the shared pool. The preview stays on this device.</p>
+  <label>Task ID <input id="task" placeholder="Optional on localhost"></label>
   <p><label>Your note<br><textarea id="note" rows="4" maxlength="12000">The reading room closes at eight on Thursdays. The other days it closes at six.</textarea></label></p>
   <button id="run">Summarize with 4O2</button>
   <button id="preview">Preview first sentence on device</button>
   <span id="attribution"></span>
   <p id="output" role="status"></p>
-  <p id="alternative" hidden>For an optional personal-provider path in your project, see the <a href="https://4o2.org/llms-full.txt">web BYOK recipe</a>.</p>
   <script src="https://4o2.org/4o2.js"></script>
   <script>
     const el = id => document.getElementById(id);
     let client, lastId;
     el("run").onclick = async () => {
-      const appId = el("app").value.trim(), slotId = el("slot").value.trim(), text = el("note").value.trim();
+      const taskId = el("task").value.trim(), text = el("note").value.trim();
       if (!text) { el("note").focus(); return; }
       el("run").disabled = el("preview").disabled = true;
-      el("alternative").hidden = true;
       try {
-        if (Boolean(appId) !== Boolean(slotId)) throw new Error("Supply both public IDs or leave both empty on localhost.");
-        if (!client || lastId !== appId) {
+        if (!client || lastId !== taskId) {
           // Omit attribution to leave the space beside the action empty.
-          client = O4O2.connect({ appId: appId || undefined, attribution: "#attribution" });
-          lastId = appId;
+          client = O4O2.connect({
+            ...(taskId ? { taskId } : { task: "Summarize the note in one concise sentence." }),
+            attribution: "#attribution",
+          });
+          lastId = taskId;
         }
-        const options = { autoAuthorize: true };
-        const r = await (slotId ? client.run(slotId, text, options) : client.run(text, options));
+        const r = await client.run(text);
         el("output").textContent = r.outputJson?.summary ?? r.outputText;
       } catch (error) {
         if (error.code === "access_denied") el("output").textContent = "Canceled. Your note is still here.";
         else if (error.status === 429) {
           el("output").textContent = "Shared capacity is busy. " + (error.retryAfterSeconds ?
             "Retry in " + error.retryAfterSeconds + " seconds, or preview on this device." : "Try later or preview on this device.");
-          el("alternative").hidden = false;
         } else el("output").textContent = error.message;
       } finally { el("run").disabled = el("preview").disabled = false; }
     };
