@@ -1,8 +1,10 @@
 # Skip the API-key prompt · 4O2
 
-Run AI in the games, tools, and installations you build, without politely asking every visitor to bring an API key. Our public pool covers the calls so you never foot the API bill, and we store zero prompts because we have no interest in reading them. 4O2 itself is free, open, and non-commercial: free projects, tips, ads, and paid indie games or tools are all welcome, as long as you don't charge per AI call, sell paid AI subscriptions, or resell 4O2 as an API.
+4O2 maintains a shared public AI pool that apps can use directly. Public projects and live or physical art installations are welcome. Use the pool for bounded tasks tied to a specific interaction, such as a button press, a game turn, or an installation event. Unattended bulk processing and autonomous coding loops fall outside that scope. Capacity is limited and varies. See [live pool capacity](https://4o2.org/pool).
 
-This repository contains the public **4o2-connect** agent skill and runnable examples. The shared pool is funded and maintained by the 4O2 project and invited supporters across official and open model APIs, routing each call to models matched to your app's task at no cost to you or your users. Your static page, mod, or hardware script can ship without an auth server or billing proxy. [Play live works](https://4o2.org/explore) · [View current capacity](https://4o2.org/pool)
+4O2 charges no fees or revenue share. Tips, ordinary ads, and one-time paid games and tools are welcome. Keep 4O2 capacity out of per-call charges, paid AI subscription tiers, and API resale.
+
+This repository contains the public **4o2-connect** agent skill and runnable examples. [Play live works](https://4o2.org/explore)
 
 ## Run once on localhost or with one task ID
 
@@ -17,7 +19,9 @@ button.onclick = async () => {
 };
 ```
 
-Tasks created without a project URL run silently from any origin, `file://`, mod, or HTTP script on zero-marginal-cash cyclic pools. Adding a public website, GitHub, or itch.io URL at [Register](https://4o2.org/register) (or `/dev`) unlocks full multi-pool routing, crowd-scaled quotas, and cross-device passkey saves (`ai.keep()`). Optional terminal CLI: [Setup guide](https://4o2.org/docs/setup.md).
+Tasks created without a project URL can run silently from any origin, including `file://`, mods, and scripts. Adding a public project URL gives the project access to more of the shared pool and enables cross-device passkey saves (`ai.keep()`). [Direct HTTP setup and editable task instructions](https://4o2.org/docs/setup.md).
+
+The SDK, CLI (`curl -fsSL https://4o2.org/install | sh` or `npm create 4o2`), web form, and templates are optional. Use the HTTP API in your existing project structure and edit the task instructions as needed. Creating a task does not require submitting a draft.
 
 ## Pick your platform
 

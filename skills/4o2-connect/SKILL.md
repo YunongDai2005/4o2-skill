@@ -5,14 +5,16 @@ description: Autonomous agent workflow to integrate 4O2 silent-by-default AI exe
 
 # 4O2 Connect — Autonomous Integration Skill
 
-You are integrating `4o2.org` (free, open, non-commercial shared LLM pool) on behalf of a developer. Do the provisioning and code wiring yourself rather than instructing the human to fill out web forms.
+Use this guide to connect a developer’s app to 4O2 in its existing project structure.
 
 ## Service Boundary & Two-Tier Onboarding (Check First)
 
-4O2 itself is a free, open, and non-commercial service (zero fees, zero revenue share). Free projects, tips ("Buy Me a Coffee", itch.io pay-what-you-want), ordinary ads, and one-time paid indie games or tools are all welcome; the only commercial rule is **never sell 4O2 capacity itself** (no per-call charges, paid AI subscription tiers, or API resale). Instead of policing app categories at the door, 4O2 enforces physical backend guardrails (~8KB input envelope, explicit `max_tokens_cap`, DPoP + adaptive budgets; autonomous multi-step coding loops and unattended bulk batch jobs do not fit):
+4O2 maintains a shared public AI pool that apps can use directly. Public projects and live or physical art installations are welcome. Use the pool for bounded tasks tied to a specific interaction, such as a button press, a game turn, or an installation event. Unattended bulk processing and autonomous coding loops fall outside that scope. Capacity is limited and varies. See [live pool capacity](https://4o2.org/pool).
 
-- **Tier 0 — Open-Origin Task (`url` omitted):** `POST https://4o2.org/v1/dev/setup` with `{"name":"...","task":"..."}` returns a `slot_id` (`taskId`) that runs silently from **any** origin, `localhost`, `file://`, Unity/Godot mod, Python script, or Raspberry Pi exclusively on zero-marginal-cash cyclic pools.
-- **Tier 1 — Public Project URL (`url` supplied):** Supplying `"url":"https://..."` (website, GitHub, itch.io, or store URL) unlocks full multi-pool routing, crowd-scaled quotas, and Passkey OAuth (`keep()` / `save()` / `load()`).
+4O2 charges no fees or revenue share. Tips, ordinary ads, and one-time paid games and tools are welcome. Keep 4O2 capacity out of per-call charges, paid AI subscription tiers, and API resale.
+
+- **Tier 0 — Open-Origin Task (`url` omitted):** `POST https://4o2.org/v1/dev/setup` with `{"name":"...","task":"..."}` returns a `slot_id` (`taskId`) that runs silently from **any** origin, `localhost`, `file://`, Unity/Godot mod, Python script, or Raspberry Pi using a limited portion of the shared pool.
+- **Tier 1 — Public Project URL (`url` supplied):** Supplying `"url":"https://..."` (website, GitHub, itch.io, or store URL) gives the project access to more of the shared pool and enables Passkey OAuth (`keep()` / `save()` / `load()`).
 
 ## Step 1 — Inspect the Host Project Before Proposing Code
 
@@ -33,6 +35,10 @@ curl -sS -X POST https://4o2.org/v1/dev/setup -H "authorization: Bearer $OWNER_T
 # Option B — Optional Node CLI (multi-task sync, JSON Schema & terminal preview):
 npm create 4o2 -- init -y --json && npm create 4o2 -- sync --json
 ```
+
+The SDK, CLI (`curl -fsSL https://4o2.org/install | sh` or `npm create 4o2`), web form, and templates are optional. Use the HTTP API in your existing project structure and edit the task instructions as needed. Creating a task does not require submitting a draft. See the [HTTP contract](https://4o2.org/docs/ai-guide.md) for direct calls and task edits.
+
+**If you choose the CLI:**
 
 - Define named tasks (`t1-lite`, `t2-core`, or `t3-deep`), `system_prompt`, `modality` (`text`, `strict_json`, `light_vision`), and `max_tokens_cap` in `4o2.json`, then run `4o2 sync --json`.
 - Test from terminal with `4o2 test <slot> --input "..." --json`.
@@ -63,7 +69,7 @@ const res = await ai.run(input); // plain text, { messages }, or { stream: true 
 3. **Never loop popups on user cancel.**
    - If the user dismisses Passkey verification (`error.code === "access_denied"`), preserve their input/state (or run local fallback) and stop—never re-trigger `ensureAuthorized()` automatically on the next keystroke.
 4. **Keep & share (cross-device cloud saves) are user-initiated, in the developer's own words.**
-   - **Pass `appId`:** Connect with `const ai = O4O2.connect({ appId, taskId })` (from `4o2.public.json`) whenever wiring `keep()`, `save()`, `load()`, `ensureAuthorized()`, or multiple task slots. Saves are scoped per user per `appId` (one JSON value ≤ 64KB / `65,536` UTF-8 bytes shared across all task slots of that app; store `{ slots: { 1: ..., 2: ... } }` inside that JSON if the game needs multiple save slots).
+   - **Pass `appId`:** Connect with `const ai = O4O2.connect({ appId, taskId })` returned by setup whenever wiring `keep()`, `save()`, `load()`, `ensureAuthorized()`, or multiple task slots. Saves are scoped per user per `appId` (one JSON value ≤ 64KB / `65,536` UTF-8 bytes shared across all task slots of that app; store `{ slots: { 1: ..., 2: ... } }` inside that JSON if the game needs multiple save slots).
    - **Hydrate & check status:** Call `await ai.getSession()` on startup (`{ grantId, sub, scope, tokenType, expiresAt } | null`) to hydrate IndexedDB, then check synchronous `ai.isSavedAccount()` (`boolean`, `true` when Passkey-linked). Before `keep()`, `save()` and `load()` reject locally with `{ code: "keep_required", status: 403 }` and open nothing.
    - **Wire BOTH Save and Second-Device Load:**
      - **Save control:** `if (!ai.isSavedAccount()) await ai.keep(); const savedAt = await ai.save(state);` (`keep()` upgrades a first-time silent visitor in place keeping the same `sub`; `save(state)` returns Unix ms `savedAt`, `save(null)` deletes and returns `null`, `>64KB` rejects with `413 save_too_large`).
@@ -81,4 +87,4 @@ const res = await ai.run(input); // plain text, { messages }, or { stream: true 
 
 - **Creative-coding sketches (p5.js, OpenProcessing, Processing).** Call `ai.run()` from events such as `mousePressed`, `keyPressed`, or a finished capture, never inside `draw()`, which repeats every frame. A forked public sketch keeps using the original creator's app ID; per-app daily limits protect the shared pool, and the forker can register their own IDs anytime.
 
-References: [Complete recipes](https://4o2.org/llms-full.txt) · [Stateful apps & games](https://4o2.org/docs/stateful-apps.md) · [HTTP contract](https://4o2.org/docs/ai-guide.md) · [Branding](https://4o2.org/docs/connect.md) · [Live pool](https://4o2.org/v1/pool/status)
+References: [Complete recipes](https://4o2.org/llms-full.txt) · [Stateful apps & games](https://4o2.org/docs/stateful-apps.md) · [HTTP contract](https://4o2.org/docs/ai-guide.md) · [Branding](https://4o2.org/docs/connect.md) · [Live pool capacity](https://4o2.org/pool)
