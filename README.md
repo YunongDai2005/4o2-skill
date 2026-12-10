@@ -37,7 +37,7 @@ Light tasks run silently on the first click. Offer Passkey verification when a p
 
 ## Trust & Limits at a Glance
 
-- **Maintainer.** Yuli Dai maintains 4O2 as an independent, non-commercial project. Reach the project at [contact@4o2.org](mailto:contact@4o2.org).
+- **Project.** 4O2 is an independent, non-commercial project. Reach the project at [contact@4o2.org](mailto:contact@4o2.org).
 - **Funding.** The project and invited supporters contribute API allowances. 4O2 does not sell calls or trade user data for compute. [Live pool capacity](https://4o2.org/pool)
 - **Privacy.** 4O2 keeps no inference prompts, images, outputs, or raw IP addresses. The selected model provider receives the inputs and applies its own terms. Users can opt into cross-device saves or share a nickname or locale. [Privacy](https://4o2.org/privacy)
 - **Limits.** URL-free tasks use the limited no-per-call-cost pool. By default it is exempt from app-level minute and day thresholds, with up to 32 concurrent runs per device grant and separate upstream limits. New apps on enforced routes start at 60 requests per rolling minute and 250,000 usage units per UTC day. On `429`, use a local fallback or wait for `Retry-After` when supplied. [Gateway limits](https://4o2.org/docs/ai-guide.md#bursts-and-capacity)
