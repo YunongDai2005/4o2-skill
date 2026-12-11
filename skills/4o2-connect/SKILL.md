@@ -47,10 +47,10 @@ The SDK, CLI (`curl -fsSL https://4o2.org/install | sh` or `npm create 4o2`), we
 
 ## Step 3 — Wire Silent-by-Default Execution & Natural Heavy-Task Step-Up
 
-Load `https://4o2.org/4o2.js` (`window.O4O2`) or import `https://4o2.org/4o2.mjs`:
+Load `https://4o2.org/v1/4o2.js` (`window.O4O2`) or import `https://4o2.org/v1/4o2.mjs`:
 
 ```js
-import O4O2 from "https://4o2.org/4o2.mjs";
+import O4O2 from "https://4o2.org/v1/4o2.mjs";
 
 const ai = O4O2.connect(taskId); // single ID ({ appId, taskId } also supported); runs silently by default
 const res = await ai.run(input); // plain text, { messages }, or { stream: true }
@@ -69,15 +69,21 @@ const res = await ai.run(input); // plain text, { messages }, or { stream: true 
 3. **Never loop popups on user cancel.**
    - If the user dismisses Passkey verification (`error.code === "access_denied"`), preserve their input/state (or run local fallback) and stop—never re-trigger `ensureAuthorized()` automatically on the next keystroke.
 4. **Keep & share (cross-device cloud saves) are user-initiated, in the developer's own words.**
-   - **Pass `appId`:** Connect with `const ai = O4O2.connect({ appId, taskId })` returned by setup whenever wiring `keep()`, `save()`, `load()`, `ensureAuthorized()`, or multiple task slots. Saves are scoped per user per `appId` (one JSON value ≤ 64KB / `65,536` UTF-8 bytes shared across all task slots of that app; store `{ slots: { 1: ..., 2: ... } }` inside that JSON if the game needs multiple save slots).
-   - **Hydrate & check status:** Call `await ai.getSession()` on startup (`{ grantId, sub, scope, tokenType, expiresAt } | null`) to hydrate IndexedDB, then check synchronous `ai.isSavedAccount()` (`boolean`, `true` when Passkey-linked). Before `keep()`, `save()` and `load()` reject locally with `{ code: "keep_required", status: 403 }` and open nothing.
+   - Use the same `O4O2.connect(taskId)` client for Passkey, profile and save calls. Saves are scoped per user per `appId` (one JSON value ≤ 64KB / `65,536` UTF-8 bytes shared across all task slots of that app; store `{ slots: { 1: ..., 2: ... } }` inside that JSON if the game needs multiple save slots).
+   - **Hydrate & check status:** Call `await ai.getSession()` on startup (`{ grantId, appId, sub, scope, tokenType, assurance, expiresAt } | null`) to hydrate IndexedDB, then check synchronous `ai.isSavedAccount()` (`boolean`, `true` when Passkey-linked). Before `keep()`, `save()` and `load()` reject locally with `{ code: "keep_required", status: 403 }` and open nothing.
    - **Wire BOTH Save and Second-Device Load:**
      - **Save control:** `if (!ai.isSavedAccount()) await ai.keep(); const savedAt = await ai.save(state);` (`keep()` upgrades a first-time silent visitor in place keeping the same `sub`; `save(state)` returns Unix ms `savedAt`, `save(null)` deletes and returns `null`, `>64KB` rejects with `413 save_too_large`).
-     - **Load control (works on a brand-new second device):** `if (!ai.isSavedAccount()) await ai.keep(); const state = await ai.load();` — on a new device, `keep()` signs into the existing Passkey and adopts that account's existing `sub` (**never overwriting** the saved progress), and `ai.load()` returns your unwrapped JSON directly (`null` when no save exists yet). Ignore `error.code === "access_denied"` cleanly.
+     - **Load control (works on a brand-new second device):** `if (!ai.isSavedAccount()) await ai.keep({ entry: "signin" }); const state = await ai.load();` — on a new device, `keep()` signs into the existing Passkey and adopts that account's existing `sub` (**never overwriting** the saved progress), and `ai.load()` returns your unwrapped JSON directly (`null` when no save exists yet). Ignore `error.code === "access_denied"` cleanly.
    - **Profile & Native HTTP:** `await ai.requestProfile({ fields: ["nickname", "locale"], reason })` shows `reason` verbatim on the 4o2.org consent card; `await ai.getProfile()` returns `{ nickname, locale } | null` (never ask for email). Native/engine apps holding a PKCE Passkey grant call `POST /v1/me` (`{ app_id }` → `{ sub, assurance, profile, saved_at }`), `POST /v1/me/save` (`{ app_id, data }` → `{ saved_at }`), and `POST /v1/me/load` (`{ app_id }` → `{ data, saved_at }`) with `Authorization: Bearer <grant>` and a fresh `DPoP` proof.
    - **Placement:** Put save/load controls at natural pauses: end credits (author credit first, then a quiet `AI supported by 4O2`), a save point, or settings. 4O2 renders no button of its own, so write labels in the host's voice.
 
 ## Step 4 — Apply Production Performance & Testing Guardrails
+
+SDK errors preserve `status` and `code`. Read `err.action` for the server’s action or the SDK hint (`retry`, `connect`, `fallback`, `fix_config`, `cancelled`). `err.retryable` is true for transient 429, 502, service outages and a model’s `400 output_schema` mismatch. Policy pauses, misconfiguration and invalid input are non-retryable. Keep the input and use a local result or offer a later retry.
+
+Default `run()` and `stream()` never open a popup, modal or redirect, including when a task requires a stronger grant. Start sign-in from a user control. The gateway retains zero inference prompts or outputs. An explicit `save(data)` stores the supplied JSON for that user and app.
+
+For an independent remix, set your target in the public `4o2.json` task spec and run `4o2 fork`. It writes new task IDs to `4o2.public.json` using its own private credential.
 
 - **Real-time streaming + `@@META@@` tail (`modality: "text"`).** `strict_json` buffers the entire model output to validate the JSON schema before returning (`400 schema_requires_buffer` if `stream: true`). For low-latency typewriter feel plus 1–2 structured flags, register `modality: "text"`, stream via `{ stream: true }`, emit `\n@@META@@\n{"flag":"..."}` on the final line, and strip from `@@` (including truncated tails) before rendering.
 - **Tier split & reasoning token headroom.** Route high-frequency intent parsing or state classification to silent `t1-lite` `strict_json` (`max_tokens_cap: 180–260`) and reserve `t2-core`/`t3-deep` `text` for visible prose. Shared-pool models may allocate tokens to hidden reasoning before visible output; size `max_tokens_cap` with headroom (`600–1100` on deep text slots, `200+` on light slots rather than `32–64`) so visible output is never starved. Put static worldbooks/rules in `sharedContext` for upstream prefix-cache reuse.
