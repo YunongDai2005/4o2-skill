@@ -1,11 +1,15 @@
 ---
 name: 4o2-connect
-description: Autonomous agent workflow to integrate 4O2 silent-by-default AI execution and natural Passkey step-up into human-facing software—games, creative tools, Web, Manifest V3, SwiftUI, desktop, game engines, or CLI.
+description: Help someone reuse a method, keep progress, invite one tester or connect an online task with 4O2. Start from the interaction in any host, including a file or physical installation.
 ---
 
 # 4O2 Connect — Autonomous Integration Skill
 
-Use this guide to connect a developer’s app to 4O2 in its existing project structure.
+**Fastest path (pick what fits the developer's goal):**
+1. **Everyday silent AI (2 lines):** provision one `taskId` (Step 2) and wire `const ai = O4O2.connect("YOUR_TASK_ID"); await ai.run(input);`.
+2. **Private temporary trial (1 command, no project needed):** run `4o2 preview --task "..." --calls 10 --minutes 60` and keep the generated HTML/ticket private (never paste tickets into chats, logs, or repos).
+3. **Zero-LLM portable cloud saves:** run `4o2 init -y --save-only --url https://...`; you can attach an AI task later on the same `appId` without disrupting saves.
+4. **Optional pre-flight / local-only mode:** if unsure whether online calls are needed, run `4o2 plan --json` or use bundled `O4O2.plan` / `O4O2.use({ localOnly: true, execute })` ([open-use guide](https://4o2.org/docs/open-use.md)). Never upload private input on a local-only failure, and confirm data destination before sending user input online.
 
 ## Service Boundary & Two-Tier Onboarding (Check First)
 
@@ -23,7 +27,7 @@ Use this guide to connect a developer’s app to 4O2 in its existing project str
 3. Respect the host's visual design: do **not** bolt extra toolbars, badges, or login banners onto minimal or classic UIs (reference implementation: `https://4o2.org/games/counterfeit-monkey/`). If multiple UX flows are possible, confirm your 3-bullet plan with the developer before editing.
 4. An `AI supported by 4O2` credit (linking `4O2` to `https://4o2.org/`) is optional. Offer it once; if the developer wants it, place one quiet line where credits already live (about page, end credits, settings, or footer) in the host's own type. If it clashes with the design, leave it out: the only hope is that 4O2 helps more people discover the work.
 
-## Step 2 — Provision a Task ID via HTTP or Optional CLI
+## Step 2 — Provision a Task ID only for a lasting online task
 
 First identify the intended deliverable. Keep an existing working provider or offline-only path intact. Reuse public IDs for the matching build. Avoid creating a project on each visitor's device.
 
