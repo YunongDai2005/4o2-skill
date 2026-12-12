@@ -25,7 +25,13 @@ Use this guide to connect a developer’s app to 4O2 in its existing project str
 
 ## Step 2 — Provision a Task ID via HTTP or Optional CLI
 
-Reuse existing IDs in `4o2.public.json` or `4o2.json` when present. Otherwise provision directly over HTTP (works in Python, Unity, C#, hardware, or Node) or via the optional Node CLI:
+First identify the intended deliverable. Keep an existing working provider or offline-only path intact. Reuse public IDs for the matching build. Avoid creating a project on each visitor's device.
+
+- For a standalone HTML file, use a separate limited task without a URL, or `4o2 sync --target file` with an existing manifest. Read `4o2.file.public.json` at build time and embed only the public task ID in the file. No login, cloud saves or heavy tasks on this path.
+- For a site, use the actual target URL and `4o2.public.json`. On itch.io, include the game slug. Keep file and website IDs separate so previously shared files still work.
+- In a Unity Web build, connect the existing action and accept only dialogue text from the model. Leave all outcomes to the game. Keep existing native providers and cancel outstanding turns before switching speakers.
+
+Provision directly over HTTP or via the optional Node CLI:
 
 ```sh
 # Option A — Direct HTTP (zero Node dependency; omit "url" for Tier 0 open-origin, or include "url" for Tier 1):
@@ -33,7 +39,9 @@ OWNER_TOKEN=$(openssl rand -hex 32) # store privately outside repo
 curl -sS -X POST https://4o2.org/v1/dev/setup -H "authorization: Bearer $OWNER_TOKEN" \
   -H "content-type: application/json" -d '{"name":"My App","task":"Reply concisely in character."}'
 # Option B — Optional Node CLI (multi-task sync, JSON Schema & terminal preview):
-npm create 4o2 -- init -y --json && npm create 4o2 -- sync --json
+# Use the current CLI from https://4o2.org/install for these delivery options.
+4o2 init -y --json --target file
+# For a hosted project instead, pass --url https://your-project.example in place of --target file.
 ```
 
 The SDK, CLI (`curl -fsSL https://4o2.org/install | sh` or `npm create 4o2`), web form, and templates are optional. Use the HTTP API in your existing project structure and edit the task instructions as needed. Creating a task does not require submitting a draft. See the [HTTP contract](https://4o2.org/docs/ai-guide.md) for direct calls and task edits.
@@ -42,7 +50,8 @@ The SDK, CLI (`curl -fsSL https://4o2.org/install | sh` or `npm create 4o2`), we
 
 - Define named tasks (`t1-lite`, `t2-core`, or `t3-deep`), `system_prompt`, `modality` (`text`, `strict_json`, `light_vision`), and `max_tokens_cap` in `4o2.json`, then run `4o2 sync --json`.
 - Test from terminal with `4o2 test <slot> --input "..." --json`.
-- Promote production origin with `4o2 ship https://app.example` (`allow_localhost` remains enabled for local dev).
+- Promote a localhost site with `4o2 ship https://app.example`. To add a site alongside a portable file, use `4o2 sync --url https://app.example`.
+- Use the whole itch.io page URL and a separate output per game, e.g. `4o2 sync --url https://creator.itch.io/game --out game.public.json`. Preserve existing native providers. Verify the final Web build inside the real embedded preview before reporting it as playable.
 - **Secret hygiene:** Commit only public `app_id` and `task_id` / `slot_id` values. Ensure any owner token / private state file is gitignored and excluded from client bundles. [Setup contract](https://4o2.org/docs/setup.md)
 
 ## Step 3 — Wire Silent-by-Default Execution & Natural Heavy-Task Step-Up
@@ -87,7 +96,9 @@ SDK errors preserve `status` and `code`. Read `err.action` for the server’s ac
 
 Default `run()` and `stream()` never open a popup, modal or redirect, including when a task requires a stronger grant. Start sign-in from a user control. The gateway retains zero inference prompts or outputs. An explicit `save(data)` stores the supplied JSON for that user and app.
 
-For an independent remix, set your target in the public `4o2.json` task spec and run `4o2 fork`. It writes new task IDs to `4o2.public.json` using its own private credential.
+For an independent remix, set your target in the public `4o2.json` task spec and run `4o2 fork`. It writes new task IDs to the selected public output using its own private credential.
+
+Before handing over a build, open the actual file or hosted preview without the author's session. With synthetic inputs and permission to use the service, run two distinct interactions. Check that the second answer reaches the right screen. Test cancellation and loss of connectivity without spending more capacity. Report what was verified, including whether execution used a mock, a local model or the hosted API. A routing check alone only estimates availability.
 
 - **Real-time streaming + `@@META@@` tail (`modality: "text"`).** `strict_json` buffers the entire model output to validate the JSON schema before returning (`400 schema_requires_buffer` if `stream: true`). For low-latency typewriter feel plus 1–2 structured flags, register `modality: "text"`, stream via `{ stream: true }`, emit `\n@@META@@\n{"flag":"..."}` on the final line, and strip from `@@` (including truncated tails) before rendering.
 - **Tier split & reasoning token headroom.** Route high-frequency intent parsing or state classification to silent `t1-lite` `strict_json` (`max_tokens_cap: 180–260`) and reserve `t2-core`/`t3-deep` `text` for visible prose. Shared-pool models may allocate tokens to hidden reasoning before visible output; size `max_tokens_cap` with headroom (`600–1100` on deep text slots, `200+` on light slots rather than `32–64`) so visible output is never starved. Put static worldbooks/rules in `sharedContext` for upstream prefix-cache reuse.
