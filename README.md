@@ -27,6 +27,7 @@ Light tasks run silently on the first click. Offer Passkey verification when a p
 
 | Platform | What the complete recipe includes |
 | --- | --- |
+| Any server, Roblox, Minecraft, bot, Shortcuts, n8n, or hardware | Run `4o2 quickstart --service` to create an `abundance` task and mint a scoped Run Key (`4o2_run_...`). Call plain `POST https://4o2.org/v1/run` (5 lines of Roblox Luau, Node `fetch`, Python, or `curl`) or point any OpenAI SDK at `https://4o2.org/v1` with `model: "<taskId>"`. |
 | Static web / React / Vite | Single-ID silent connection (`O4O2.connect("your-task-id")`), hover prewarm, 24h DPoP silent device grants, optional `ai.keep()` passkey cross-device saves, optional `AI supported by 4O2` credit, and `preferLocal`. |
 | HTML5 games / Godot Web / Unity WebGL | A single-file NPC game and browser bridges for player-initiated dialogue. Start with one task ID. Add your itch.io project URL when you need Passkey or broader pool access. |
 | Chrome extension / Manifest V3 | Packaged SDK, extension CSP, and direct in-panel `chrome-extension://<id>` passkey sign-in (`launchWebAuthFlow` fallback). |

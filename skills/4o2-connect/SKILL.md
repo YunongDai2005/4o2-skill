@@ -5,19 +5,49 @@ description: Help someone reuse a method, keep progress, invite one tester or co
 
 # 4O2 Connect — Autonomous Integration Skill
 
-**Fastest path (pick what fits the developer's goal):**
-1. **Everyday silent AI (2 lines):** provision one `taskId` (Step 2) and wire `const ai = O4O2.connect("YOUR_TASK_ID"); await ai.run(input);`.
-2. **Private temporary trial (1 command, no project needed):** run `4o2 preview --task "..." --calls 10 --minutes 60` and keep the generated HTML/ticket private (never paste tickets into chats, logs, or repos).
-3. **Zero-LLM portable cloud saves:** run `4o2 init -y --save-only --url https://...`; you can attach an AI task later on the same `appId` without disrupting saves.
-4. **Optional pre-flight / local-only mode:** if unsure whether online calls are needed, run `4o2 plan --json` or use bundled `O4O2.plan` / `O4O2.use({ localOnly: true, execute })` ([open-use guide](https://4o2.org/docs/open-use.md)). Never upload private input on a local-only failure, and confirm data destination before sending user input online.
+**Two-line browser fast path.** Load `https://4o2.org/v1/4o2.js` and use the public `taskId` in a browser module.
+```js
+const app = O4O2.connect("YOUR_TASK_ID")
+const { outputText } = await app.run(input)
+```
+Choose one command for a new task.
+- `4o2 quickstart --service --task "Summarize one note."` creates a server task and saves a single-task Run Key. `4o2 init --service` is an alias. Choose `--target-runtime node|python|openai|curl|roblox`.
+- `4o2 quickstart --web --task "Summarize one note."` creates a silent, signed browser task. Verify in the browser. Ship only the task ID.
+- `4o2 quickstart --public-keyless --task "Summarize one note."` permits **anyone** to call the task. Send `{"taskId":"TASK_ID","input":"Meeting at eight."}` to `POST /v1/run` without Authorization or DPoP.
+Use `--name` for a separate project, `--base-url` for a custom origin, `--no-smoke` to skip the one sample call or `--json` for IDs, file references and a snippet. The CLI creates the owner credential locally. Keep both 0600 files private. Use the printed export command with shell tracing off. Never place secrets in clients, logs, source or prompts.
+Run `4o2 doctor --app-id APP_ID --task-id TASK_ID --json` for the revision, matching keys, supply, quarantines, blockers and next command. Omit the IDs when one local project matches.
 
-## Service Boundary & Two-Tier Onboarding (Check First)
+**Fastest path (pick what fits the developer's goal):**
+1. **Private temporary trial (1 command, no project needed):** run `4o2 preview --task "..." --calls 10 --minutes 60` and keep the generated HTML/ticket private (never paste tickets into chats, logs, or repos).
+2. **Zero-LLM portable cloud saves:** run `4o2 init -y --save-only --url https://...`; you can attach an AI task later on the same `appId` without disrupting saves.
+3. **Optional pre-flight / local-only mode:** if unsure whether online calls are needed, run `4o2 plan --json` or use bundled `O4O2.plan` / `O4O2.use({ localOnly: true, execute })` ([open-use guide](https://4o2.org/docs/open-use.md)). Never upload private input on a local-only failure, and confirm data destination before sending user input online.
+
+
+## Choose access by runtime capability
+- **Setup.** With the owner Bearer, `POST /v1/dev/apps/setup` with `{"accessMode":"service_only","name":"Notes","task":"Summarize one note."}`. Use the returned `taskId` (alias `slot_id`) for `allowedTasks` at `POST /v1/dev/apps/:appId/run-keys` with `"supplyScope":"shared_cyclic_only"`. Send only the Run Key as Bearer to server inference routes.
+- **Defaults.** New `service_only` and `public_task` apps default to `policyMode: "abundance"`. An explicit `platformBudget` without a mode selects `capped`, as does `policyMode: "capped"`. Existing projects keep their policy. Owner limits, task checks and available supply still apply. Only `public_task` with explicit `publicKeyless: {"enabled":true}` permits anonymous calls.
+- **Task Chat v2.** Use `base_url="https://4o2.org/v1"`, `api_key=RUN_KEY`, `max_retries=0` and Chat Completions with `model=taskId` from `GET /v1/models`. `POST /v1/chat/completions` accepts 1–24 text turns (user/assistant history, last user) within 65,536 bytes. Keep the task prompt on the server. Omit system/developer roles, tool calls, functions and format overrides.
+- `temperature` (0–2), `top_p` (0–1), `presence_penalty` and `frequency_penalty` (−2 to 2) are validated and ignored. Read `X-4O2-Ignored-Params`. Use `n:1`, `store:false`, `tools:[]` and either `max_tokens` or `max_completion_tokens` (1–32768, clamped to task cap). Nulls for these fields are omitted. Use `error.param` to fix rejected requests.
+- **Delivery.** Chat `stream: true` returns SSE. Only then may you add `stream_options: {"include_usage":true}`. Default `streamProfile: "strict"` checks the full answer before sending chunks (`X-4O2-Delivery: buffered`). Only plain text dialogue may opt into `--stream-profile progressive_prefix`. JSON and schema tasks require strict delivery. Discard partial output on error or missing `[DONE]`. Use a stable `Idempotency-Key` for the same operation across retries.
+- **Task boundary.** Trigger one bounded task per event. Avoid unrestricted forwarding and unattended loops. Keep the input on failure. Stop automatic retries on 403 and review `GET /v1/dev/apps/:appId/immune` with the owner credential. For 503 check supply and offer a local fallback.
+
+**Roblox Luau** — Run `4o2 quickstart --service --target-runtime roblox`. Enable HTTP in Studio and import the Run Key into a server secret named `FOUR_O_TWO_RUN` restricted to `4o2.org`.
+```lua
+local h = game:GetService("HttpService")
+local ok, answer = pcall(function()
+    local res = h:RequestAsync({Url="https://4o2.org/v1/run", Method="POST", Headers={Authorization=h:GetSecret("FOUR_O_TWO_RUN"):AddPrefix("Bearer "), ["Content-Type"]="application/json"}, Body=h:JSONEncode({taskId="TASK_ID", input="Meeting at eight."})})
+    if res.Success then return h:JSONDecode(res.Body).outputText end
+end)
+if ok and answer then print(answer) else warn("4O2 unavailable") end
+```
+
+## Service boundary and legacy URL setup (Check First)
 
 4O2 maintains a shared public AI pool that apps can use directly. Public projects and live or physical art installations are welcome. Use the pool for bounded tasks tied to a specific interaction, such as a button press, a game turn, or an installation event. Unattended bulk processing and autonomous coding loops fall outside that scope. Capacity is limited and varies. See [live pool capacity](https://4o2.org/pool).
 
 4O2 charges no fees or revenue share. Tips, ordinary ads, and one-time paid games and tools are welcome. Keep 4O2 capacity out of per-call charges, paid AI subscription tiers, and API resale.
 
-- **Tier 0 — Open-Origin Task (`url` omitted):** `POST https://4o2.org/v1/dev/setup` with `{"name":"...","task":"..."}` returns a `slot_id` (`taskId`) that runs silently from **any** origin, `localhost`, `file://`, Unity/Godot mod, Python script, or Raspberry Pi using a limited portion of the shared pool.
+- **Tier 0 — Open-Origin Task (`url` omitted):** `POST https://4o2.org/v1/dev/setup` with `{"name":"...","task":"..."}` returns a `taskId` (also `slot_id`) that runs silently from **any** origin, `localhost`, `file://`, Unity/Godot mod, Python script, or Raspberry Pi using a limited portion of the shared pool.
 - **Tier 1 — Public Project URL (`url` supplied):** Supplying `"url":"https://..."` (website, GitHub, itch.io, or store URL) gives the project access to more of the shared pool and enables Passkey OAuth (`keep()` / `save()` / `load()`).
 
 ## Step 1 — Inspect the Host Project Before Proposing Code
@@ -39,8 +69,10 @@ Provision directly over HTTP or via the optional Node CLI:
 
 ```sh
 # Option A — Direct HTTP (zero Node dependency; omit "url" for Tier 0 open-origin, or include "url" for Tier 1):
+set +x
 OWNER_TOKEN=$(openssl rand -hex 32) # store privately outside repo
-curl -sS -X POST https://4o2.org/v1/dev/setup -H "authorization: Bearer $OWNER_TOKEN" \
+printf 'Authorization: Bearer %s\n' "$OWNER_TOKEN" |
+curl -sS -X POST https://4o2.org/v1/dev/setup -H @- \
   -H "content-type: application/json" -d '{"name":"My App","task":"Reply concisely in character."}'
 # Option B — Optional Node CLI (multi-task sync, JSON Schema & terminal preview):
 # Use the current CLI from https://4o2.org/install for these delivery options.
@@ -56,7 +88,7 @@ The SDK, CLI (`curl -fsSL https://4o2.org/install | sh` or `npm create 4o2`), we
 - Test from terminal with `4o2 test <slot> --input "..." --json`.
 - Promote a localhost site with `4o2 ship https://app.example`. To add a site alongside a portable file, use `4o2 sync --url https://app.example`.
 - Use the whole itch.io page URL and a separate output per game, e.g. `4o2 sync --url https://creator.itch.io/game --out game.public.json`. Preserve existing native providers. Verify the final Web build inside the real embedded preview before reporting it as playable.
-- **Secret hygiene:** Commit only public `app_id` and `task_id` / `slot_id` values. Ensure any owner token / private state file is gitignored and excluded from client bundles. [Setup contract](https://4o2.org/docs/setup.md)
+- **Secret hygiene:** Commit only public `app_id` and `taskId` values. Ensure any owner token / private state file is gitignored and excluded from client bundles. [Setup contract](https://4o2.org/docs/setup.md)
 
 ## Step 3 — Wire Silent-by-Default Execution & Natural Heavy-Task Step-Up
 
@@ -72,7 +104,7 @@ const res = await ai.run(input); // plain text, { messages }, or { stream: true 
 ### Core Auth & Friction Rules (Mandatory)
 
 1. **Everyday tasks (`t1-lite`, `t2-core`) are silent by default.**
-   - `O4O2.connect(taskId)` (and `{ appId, taskId }` or `localhost` `{ task: "..." }`) defaults to `authMode: "silent"`. The SDK silently mints and caches a 24-hour device-bound ES256 DPoP grant in IndexedDB (with in-memory fallback on `file://` or sandboxed iframes). Users experience **zero sign-in popups**. Native apps, mods, and Python/hardware scripts can call `POST /v1/oauth/device-grant` (`{ task_id }`) and `POST /v1/run` (`{ taskId, input }`) directly over HTTP.
+   - `O4O2.connect(taskId)` (and `{ appId, taskId }` or `localhost` `{ task: "..." }`) defaults to `authMode: "silent"`. The SDK silently mints and caches a 24-hour device-bound ES256 DPoP grant in IndexedDB (with in-memory fallback on `file://` or sandboxed iframes). Users experience **zero sign-in popups**. For direct HTTP, sign the device-grant request with DPoP, then send the grant as Bearer with a fresh DPoP proof including `ath` on `/v1/run`. Managed public tasks use memory-only grants.
 2. **Heavy tasks (`t3-deep`) require Passkey verification at a natural UI point.**
    - Shared-pool `t3-deep` tasks (deep literary prose, complex reasoning) reject silent device grants with `401` (`error.code === "connection_required"`) while keeping the silent grant valid for `t1-lite`/`t2-core`.
    - Choose the right step-up pattern for the host:
@@ -104,7 +136,7 @@ For an independent remix, set your target in the public `4o2.json` task spec and
 
 Before handing over a build, open the actual file or hosted preview without the author's session. With synthetic inputs and permission to use the service, run two distinct interactions. Check that the second answer reaches the right screen. Test cancellation and loss of connectivity without spending more capacity. Report what was verified, including whether execution used a mock, a local model or the hosted API. A routing check alone only estimates availability.
 
-- **Real-time streaming + `@@META@@` tail (`modality: "text"`).** `strict_json` buffers the entire model output to validate the JSON schema before returning (`400 schema_requires_buffer` if `stream: true`). For low-latency typewriter feel plus 1–2 structured flags, register `modality: "text"`, stream via `{ stream: true }`, emit `\n@@META@@\n{"flag":"..."}` on the final line, and strip from `@@` (including truncated tails) before rendering.
+- **SSE + `@@META@@` tail (`modality: "text"`).** `strict_json` buffers the entire model output to validate the JSON schema before returning (`400 schema_requires_buffer` if `stream: true`). For streamed text with 1–2 structured flags, register `modality: "text"`, stream via `{ stream: true }`, emit `\n@@META@@\n{"flag":"..."}` on the final line, and strip from `@@` (including truncated tails) before rendering.
 - **Tier split & reasoning token headroom.** Route high-frequency intent parsing or state classification to silent `t1-lite` `strict_json` (`max_tokens_cap: 180–260`) and reserve `t2-core`/`t3-deep` `text` for visible prose. Shared-pool models may allocate tokens to hidden reasoning before visible output; size `max_tokens_cap` with headroom (`600–1100` on deep text slots, `200+` on light slots rather than `32–64`) so visible output is never starved. Put static worldbooks/rules in `sharedContext` for upstream prefix-cache reuse.
 - **Deterministic state, fog-of-war `context` & cross-model voice (games & stateful apps).** Keep inventory, puzzle locks, and win rules in local code, passing only verified outcomes in `context`. Filter `context` strictly to what the active persona has observed so far (omit unvisited rooms, unopened container contents, and secret codes from error formulas; list unexplored areas as unknown so the model admits uncertainty rather than spoiling twists). Anchor character voice across pool failovers with 2–3 `user`/`assistant` turns in `messages`, forbid inventing fake lore for unrecognized player slang/props, and pass the user's unmodified phrasing to `ai.run()` (keep fuzzy/phonetic helpers strictly for local lookup tables). [Stateful apps guide](https://4o2.org/docs/stateful-apps.md)
 - **Zero-retention privacy facts.** Gateway inference runs strictly in memory (zero prompt, completion, image, or IP storage; `store: false` sent to OpenAI and Gemini; per-app isolated `sub` with zero email). The only stored user data is what a person explicitly keeps (nickname, language, save), deleted when they disconnect the app. Users manage connections at `https://4o2.org/connections`.
