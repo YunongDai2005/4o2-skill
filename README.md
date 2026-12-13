@@ -5,7 +5,9 @@
 | [Classify text on GitHub Pages without exposing an API key](examples/github-pages-text-classifier/) | The feedback note stays in the editor. Choose `bug`, `feature` or `question` by hand. |
 | [Add AI NPC dialogue to an itch.io HTML5 game without player API keys](examples/itchio-html5-npc-dialogue/) | The ferry keeper speaks an authored line. The game still follows the player's choices. |
 
-[4O2](https://4o2.org/) runs a shared public pool funded by donated API allowances. Light tasks run on a click without a login popup. A coding agent can set up the project end to end without a human account or an existing key.
+[4O2](https://4o2.org/) runs a [shared public pool](#what-the-pool-covers) for user-initiated tasks. Light tasks run on a click without a login popup. A coding agent can set up the project without a human account or an existing key.
+
+**If `4o2.org` goes offline**, both starters still work with manual tags and written dialogue. [Run the blackout drill or self-host the two text tasks](escape-hatch/) on Node 20+ or a Cloudflare Worker.
 
 ## Try a starter
 
@@ -59,11 +61,14 @@ Tasks created without a project URL can run from any origin, including `file://`
 
 ## What the pool covers
 
+**Device-local first.** Use `preferLocal` or an enabled browser model when the device can do the work. Local results use no pool capacity. **Project-funded commercial APIs** supply the shared pool. 4O2 does not pool or resell consumer subscriptions.
+
 Use one bounded call per click, game turn or installation event. Keep a local fallback. Capacity varies, and the pool excludes unattended bulk processing and autonomous coding loops. [Live capacity](https://4o2.org/pool) · [Play live works](https://4o2.org/explore)
 
 - **Project.** 4O2 is an independent, non-commercial project. Reach the project at [contact@4o2.org](mailto:contact@4o2.org).
 - **Funding.** 4O2 charges no fees or revenue share. Tips, ordinary ads and one-time paid games and tools are welcome. Keep 4O2 capacity out of per-call charges, paid AI subscription tiers and API resale.
-- **Privacy.** 4O2 retains zero inference prompts, images, outputs or raw IP addresses. The selected model provider receives the inputs and applies its own terms. Users can opt into cross-device saves or share a nickname or locale. [Privacy](https://4o2.org/privacy)
+- **Privacy.** 4O2 retains no inference prompts, images, outputs or raw IP addresses. For remote runs, the model provider receives the input and applies its own retention policy. Users can opt into cross-device saves or share a nickname or locale. [Privacy](https://4o2.org/privacy)
+- **Self-hosting.** The [MIT-licensed `escape-hatch/`](escape-hatch/) serves `/v1/run` and `/v1/chat/completions` with your task IDs and provider. The [blackout drill](test/escape-hatch.test.mjs) blocks the domain and all subdomains, then checks both starters and both servers.
 - **Limits.** URL-free tasks use the limited no-per-call-cost pool. By default it is exempt from app-level minute and day thresholds, with up to 32 concurrent runs per device grant and separate upstream limits. New apps on enforced routes start at 60 requests per rolling minute and 250,000 usage units per UTC day. On `429`, use a local fallback or wait for `Retry-After` when supplied. [Gateway limits](https://4o2.org/docs/ai-guide.md#bursts-and-capacity)
 
 [Skill instructions](skills/4o2-connect/SKILL.md) · [API guide](https://4o2.org/docs/ai-guide.md) · [Button guidelines](https://4o2.org/docs/connect.md) · [Button adaptation roadmap](skills/4o2-connect/references/button-adaptation-roadmap.md)
@@ -81,6 +86,6 @@ Use one bounded call per click, game turn or installation event. Keep a local fa
 | [Godot 4 Web and Unity WebGL](examples/game-engines/README.md) | Copy a browser bridge and follow the itch.io setup steps. |
 | [Single-file GitHub Pages template](https://github.com/YunongDai2005/single-file-ai-html) | Click **Use this template** to publish one `index.html` AI tool on GitHub Pages with no backend. |
 
-Run `node --test test/discovery-templates.test.mjs` with Node 24 to check both starters offline. The suite uses a mock SDK and needs no packages.
+Run `node --test test/discovery-templates.test.mjs test/escape-hatch.test.mjs` with Node 20+ to check the starters and self-hosted routes offline. The tests need no packages or keys.
 
 [MIT license](LICENSE)

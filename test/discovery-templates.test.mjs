@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync, statSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
 import test from "node:test";
-import { runInNewContext } from "node:vm";
+import { fileURLToPath } from "node:url";
+import { mount } from "./helpers/starter.mjs";
 
-const root = resolve(import.meta.dirname, "..");
+const root = fileURLToPath(new URL("../", import.meta.url));
 const read = path => readFileSync(join(root, path), "utf8");
 const classifier = "examples/github-pages-text-classifier";
 const game = "examples/itchio-html5-npc-dialogue";
@@ -39,7 +40,7 @@ test("Context7 points to the skill and examples and identifies the correct servi
   assert.match(config.description, /4o2\.dev/i);
   assert.match(config.description, /x402/i);
   assert.ok(config.description.length <= 500);
-  assert.deepEqual(config.folders.toSorted(), ["examples", "skills/4o2-connect"]);
+  assert.deepEqual(config.folders.toSorted(), ["escape-hatch", "examples", "skills/4o2-connect"]);
   for (const folder of config.folders) assert.ok(statSync(join(root, folder)).isDirectory());
   // Context7 includes the root README automatically, even with a folder list.
   assert.match(config.rules.join(" "), /README\.md/);
@@ -48,75 +49,6 @@ test("Context7 points to the skill and examples and identifies the correct servi
     for (const path of [classifier, game]) assert.ok(read(file).includes(path));
   }
 });
-
-// Run the actual inline script. Only the DOM, the clock and the SDK are fakes.
-function mount(t, folder, { url = "http://localhost:8000/", taskId = "", run, missingSDK = false } = {}) {
-  const html = read(folder + "/index.html");
-  const nodes = {};
-  for (const [, tag, id] of html.matchAll(/<([^>]*\bid="([^"]+)"[^>]*)>/g)) {
-    nodes[id] = {
-      hidden: /\bhidden\b/.test(tag), disabled: false, textContent: "",
-      setAttribute(name, value) { this[name] = value; },
-      focus() { this.focused = true; },
-    };
-  }
-  if (nodes.note) {
-    nodes.note.value = html.match(/<textarea[^>]*>([^<]*)<\/textarea>/)[1];
-    nodes.note.maxLength = Number(html.match(/maxlength="(\d+)"/)[1]);
-  }
-  const tags = [...html.matchAll(/<input [^>]*name="tag" value="([^"]+)"/g)]
-    .map(([, value]) => ({ value, checked: false }));
-  const calls = [], connections = [], scripts = [], popups = [];
-  const sdk = {
-    connect(config) {
-      connections.push(config);
-      return {
-        run(input, options) {
-          calls.push({ input, options });
-          return run(input, options);
-        },
-      };
-    },
-  };
-  let now = 0;
-  const popup = () => popups.push(true);
-  const browser = {
-    location: new URL(url), AbortSignal, performance: { now: () => now },
-    alert: popup, confirm: popup, prompt: popup, open: popup,
-    document: {
-      getElementById: id => nodes[id],
-      querySelectorAll: selector => selector === 'input[name="tag"]' ? tags : [],
-      createElement: tag => ({ tag }),
-      head: {
-        append(script) {
-          scripts.push(script.src);
-          if (missingSDK) return script.onerror(new Error("offline"));
-          browser.O4O2 = sdk;
-          script.onload();
-        },
-      },
-    },
-  };
-  browser.window = browser;
-  const scriptsInPage = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/g)];
-  assert.equal(scriptsInPage.length, 1);
-  assert.doesNotMatch(scriptsInPage[0][1], /src=/);
-  const source = scriptsInPage[0][2];
-  assert.ok(source.includes('const TASK_ID = "";'), "Ship without a reusable task ID");
-  runInNewContext(source.replace('const TASK_ID = "";', `const TASK_ID = ${JSON.stringify(taskId)};`),
-    browser, { filename: folder + "/index.html" });
-  assert.deepEqual([scripts, connections, calls], [[], [], []], "Opening the page must be idle");
-  t.after(() => {
-    assert.deepEqual(popups, []);
-    for (const src of scripts) assert.equal(src, "https://4o2.org/v1/4o2.js");
-    for (const { options } of calls) {
-      assert.equal(options.autoAuthorize, false);
-      assert.ok(options.signal instanceof AbortSignal);
-      assert.ok(options.maxTokens > 0 && options.maxTokens <= 512);
-    }
-  });
-  return { nodes, tags, calls, connections, scripts, advance: ms => { now += ms; } };
-}
 
 test("a public fork or file with no ID stays local and shows its own setup command", async t => {
   const projects = new Set();
@@ -200,8 +132,14 @@ test("unexpected labels, missing SDK, offline and busy responses leave the draft
   }
 });
 
+function pendingReply() {
+  let resolve;
+  const promise = new Promise(done => { resolve = done; });
+  return { promise, resolve };
+}
+
 test("blank notes cost nothing and late replies cannot replace edits or a manual choice", async t => {
-  const response = Promise.withResolvers();
+  const response = pendingReply();
   const { nodes, tags, calls, scripts } = mount(t, classifier, { run: () => response.promise });
   nodes.note.value = "   ";
   nodes.note.oninput();
@@ -295,7 +233,7 @@ test("the ferry uses the right written lines offline, on 429/503 and on malforme
 });
 
 test("a fast second click and overlapping turns never cause a second run", async t => {
-  const response = Promise.withResolvers();
+  const response = pendingReply();
   const { nodes, calls, connections, advance } = mount(t, game, { run: () => response.promise });
   const pending = nodes.first.onclick();
   assert.ok(nodes.first.disabled && nodes.second.disabled);

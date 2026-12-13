@@ -1,0 +1,12 @@
+{
+  "name": "escape-hatch",
+  "main": "worker.mjs",
+  "compatibility_date": "2026-12-13",
+  "vars": { "ALLOWED_ORIGINS": "" },
+  "secrets": { "required": ["SELF_HOST_RUN_KEY", "UPSTREAM_API_KEY"] },
+  "observability": {
+    "enabled": true,
+    "logs": { "invocation_logs": false },
+    "traces": { "enabled": true, "head_sampling_rate": 0.01 }
+  }
+}
