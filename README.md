@@ -61,7 +61,7 @@ Tasks created without a project URL can run from any origin, including `file://`
 
 ## What the pool covers
 
-**Device-local first.** Use `preferLocal` or an enabled browser model when the device can do the work. Local results use no pool capacity. **Project-funded commercial APIs** supply the shared pool. 4O2 does not pool or resell consumer subscriptions.
+**Device-local first.** Use `preferLocal` or an enabled browser model when the device can do the work. Local results use no pool capacity. **4O2 funds shared cloud capacity directly** and never trades user data for compute.
 
 Use one bounded call per click, game turn or installation event. Keep a local fallback. Capacity varies, and the pool excludes unattended bulk processing and autonomous coding loops. [Live capacity](https://4o2.org/pool) · [Play live works](https://4o2.org/explore)
 
@@ -83,7 +83,8 @@ Use one bounded call per click, game turn or installation event. Keep a local fa
 | [Manual PKCE and DPoP](examples/02-passkey-pkce-dpop.html) | Register the exact callback URL displayed in the page. Inspect one redirect, signed inference and numeric feedback submission. This low-level example keeps the grant in memory for one page visit. |
 | [Node API and MCP](examples/03-node-api-and-mcp.mjs) | Run `node examples/03-node-api-and-mcp.mjs` with Node 22+. A private `O4O2_OWNER_TOKEN` enables the optional owner-only MCP call. |
 | [HTML5 interrogation game](examples/05-web-game-interrogation.html) | Play up to four turns with a local mock or a hosted NPC. Use the [task schema](examples/game-engines/README.md#interrogation-task) when publishing. |
-| [Godot 4 Web and Unity WebGL](examples/game-engines/README.md) | Copy a browser bridge and follow the itch.io setup steps. |
+| [Godot 4 Web and Unity WebGL](examples/game-engines/README.md) | Copy a browser bridge and follow the itch.io setup steps, or play the [live itch.io demo](https://yunongdai2005.itch.io/npc-dialogue-bridge). |
+| [GitHub Pages text classifier template](https://github.com/YunongDai2005/github-pages-text-classifier) | Click **Use this template** or try the [live feedback classifier](https://yunongdai2005.github.io/github-pages-text-classifier/). |
 | [Single-file GitHub Pages template](https://github.com/YunongDai2005/single-file-ai-html) | Click **Use this template** to publish one `index.html` AI tool on GitHub Pages with no backend. |
 
 Run `node --test test/discovery-templates.test.mjs test/escape-hatch.test.mjs` with Node 20+ to check the starters and self-hosted routes offline. The tests need no packages or keys.
