@@ -9,7 +9,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { parseArgs } from 'node:util';
 
 const args = process.argv.slice(2);
-const commands = ['quickstart', 'doctor', 'plan', 'preview', 'preview-status', 'preview-stop', 'setup', 'init', 'sync', 'fork', 'test', 'ship', 'status', 'retire', 'restore'];
+const commands = ['quickstart', 'doctor', 'eject', 'blackout-check', 'plan', 'preview', 'preview-status', 'preview-stop', 'setup', 'init', 'sync', 'fork', 'test', 'ship', 'status', 'retire', 'restore'];
 const subcommand = commands.includes(args[0]) ? args.shift() : undefined;
 let command = subcommand ?? 'setup';
 const tty = process.stdin.isTTY && process.stdout.isTTY;
@@ -25,6 +25,8 @@ const options = {
   where: string, call: string, service: flag, web: flag, 'public-keyless': flag, 'target-runtime': string, 'stream-profile': string,
   'base-url': string, 'no-smoke': flag, 'app-id': string, 'task-id': string,
   labels: string, shell: string, version: { ...flag, short: 'v' },
+  ...(command === 'eject' && { origin: string, provider: string, force: flag }),
+  ...(command === 'blackout-check' && { dir: string }),
 };
 let values;
 let credential;
@@ -46,6 +48,9 @@ const usage = 'npx --yes create-4o2@latest --task "Return one English label."\n'
   '  [--target-runtime roblox|node|python|openai|curl] [--stream-profile strict|progressive_prefix] [--base-url ORIGIN]\n' +
   '4o2 init --service  (alias for quickstart --service)\n' +
   '4o2 doctor [--app-id ID] [--task-id ID] [--state FILE] [--json]\n' +
+  '4o2 eject [--out ./4o2-escape-hatch] [--task TEXT] [--task-id ID] [--labels a,b,c] [--origin ORIGIN]\n' +
+  '  [--provider groq|openai|openrouter|custom] [--state FILE] [--force] [--json]\n' +
+  '4o2 blackout-check [--dir .] [--json]  (offline, read-only)\n' +
   'node setup.mjs --name "Margin Notes" --url https://notes.example --out 4o2.public.json\n' +
   'node setup.mjs --name "Pocket Notes" --target file --out 4o2.file.public.json\n' +
   'Use 4o2 init --target file or 4o2 sync --target file for portable HTML. This registers a limited, any-origin task without sign-in.\n' +
@@ -214,9 +219,13 @@ function mismatch(app_id) {
 
 async function replaceJson(path, value, mode) {
   await mkdir(dirname(path), { recursive: true, mode: mode === 0o600 ? 0o700 : 0o755 });
+  return replaceFile(path, JSON.stringify(value, null, 2) + '\n', mode);
+}
+
+async function replaceFile(path, content, mode) {
   const temp = path + '.' + randomUUID() + '.tmp';
   try {
-    await writeFile(temp, JSON.stringify(value, null, 2) + '\n', { flag: 'wx', mode });
+    await writeFile(temp, content, { flag: 'wx', mode });
     await rename(temp, path);
   } finally {
     await unlink(temp).catch(error => { if (error.code !== 'ENOENT') throw error; });
@@ -1177,8 +1186,9 @@ async function serviceSecret(ctx, app, issued) {
 
 function parseLabels(value) {
   if (value === undefined) return;
-  const labels = value.split(',').map(label => label.trim());
-  if (labels.length > 32 || labels.some(label => !label || /[\r\n\v\f\u0085\u2028\u2029]/u.test(label)) ||
+  const items = typeof value === 'string' ? value.split(',') : value;
+  const labels = Array.isArray(items) ? items.map(label => typeof label === 'string' ? label.trim() : '') : [];
+  if (!labels.length || labels.length > 32 || labels.some(label => !label || /[\r\n\v\f\u0085\u2028\u2029]/u.test(label)) ||
       new Set(labels).size !== labels.length) {
     throw new Error('Use --labels with 1–32 unique, non-empty single-line labels separated by commas.');
   }
@@ -1189,13 +1199,15 @@ function parseLabels(value) {
   return labels;
 }
 
+const labelInstruction = labels => '\nReturn exactly one label from ' + JSON.stringify(labels) + ' and nothing else.';
+
 function labelTask(instruction, labels) {
   if (!labels || !instruction.trim()) return instruction;
   const listed = labels.every(label => {
     const literal = label.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&');
     return new RegExp('(?:^|[^\\p{L}\\p{N}_])' + literal + '(?=$|[^\\p{L}\\p{N}_])', 'u').test(instruction);
   });
-  return listed ? instruction : instruction.trim() + '\nReturn exactly one label from ' + JSON.stringify(labels) + ' and nothing else.';
+  return listed ? instruction : instruction.trim() + labelInstruction(labels);
 }
 
 // Also embedded in the JavaScript examples. Never search for a label inside a sentence.
@@ -1422,7 +1434,11 @@ async function quickstart() {
   }
   const taskId = app.taskId ?? app.slot_id;
   ctx.taskId = taskId;
-  await saveState(ctx, { app_id: ctx.appId, slot_id: taskId, quickstart: mode, revision: app.revision });
+  // Keep the confirmed prompt in the private project record for offline export.
+  // Key repair can resume a task without resending its instructions.
+  await saveState(ctx, { app_id: ctx.appId, slot_id: taskId, quickstart: mode, revision: app.revision,
+    task: task?.trim() ?? ctx.state.task ?? (ctx.state.app_id ? undefined : defaultTask),
+    allowed_labels: labels ?? ctx.state.allowed_labels ?? app.labels });
   const key = service ? await serviceSecret(ctx, app, first) : undefined;
   const verification = mode === 'web' || values['no-smoke']
     ? { skipped: true, reason: mode === 'web' ? 'verify_in_browser' : 'no_smoke' } : await smoke(ctx, key?.secret, labels);
@@ -1462,10 +1478,481 @@ async function quickstart() {
   ].filter(Boolean).join('\n')));
 }
 
+// Offline commands never enter discover() or contact a management endpoint.
+const providers = {
+  groq: ['https://api.groq.com/openai/v1', 'openai/gpt-oss-20b'],
+  openai: ['https://api.openai.com/v1', 'gpt-4o-mini'],
+  openrouter: ['https://openrouter.ai/api/v1', 'openai/gpt-4o-mini'],
+  custom: ['', ''],
+};
+const taskPrompt = spec => spec?.task ?? spec?.system_prompt ?? spec?.systemPrompt;
+const hasPrompt = spec => typeof taskPrompt(spec) === 'string' && !!taskPrompt(spec).trim();
+
+function projectTasks(manifest, ids) {
+  const tasks = manifest.tasks ?? { default: manifest };
+  if (!record(tasks) || !Object.keys(tasks).length) throw new Error('Check the tasks object in 4o2.json.');
+  return Object.entries(tasks).map(([alias, spec], index) => {
+    if (!record(spec)) throw new Error('Check the task objects in 4o2.json.');
+    const id = (Object.hasOwn(ids.slots ?? {}, alias) ? ids.slots[alias] : undefined) ??
+      spec.slot_id ?? spec.taskId ?? (index === 0 && !ids.slots ? ids.slot_id : undefined);
+    return { alias, id, spec };
+  });
+}
+
+async function exportTasks() {
+  const manifest = await readState('4o2.json') ?? {};
+  const portable = manifest.target === 'file';
+  const ids = await readState(portable ? '4o2.file.public.json' : '4o2.public.json') ?? {};
+  const selected = values['task-id'];
+  const candidates = new Map();
+  const secrets = [];
+  function remember(spec) {
+    for (const secret of [spec.owner_token, spec.ownerToken, spec.runKey]) {
+      if (typeof secret === 'string' && secret) secrets.push(secret);
+    }
+  }
+  remember(manifest);
+  remember(ids);
+
+  // Only read quickstarts for this project. Older records may contain IDs alone.
+  const paths = values.state ? [resolve(values.state)] : (await readdir(configDir, { withFileTypes: true }).catch(error => {
+    if (error.code === 'ENOENT') return [];
+    throw error;
+  })).filter(entry => entry.isFile() && /^quickstart-.*\.json$/.test(entry.name))
+    .map(entry => join(configDir, entry.name)).sort();
+  for (const path of paths) {
+    const state = values.state ? await readState(path) : await readState(path).catch(() => undefined);
+    if (!values.state && state?.project_dir !== process.cwd()) continue;
+    if (!state?.slot_id) {
+      if (values.state) throw new Error('Choose a private quickstart file with a task ID.');
+      continue;
+    }
+    remember(state);
+    candidates.set(state.slot_id, state);
+  }
+  if (!values.state && (manifest.tasks || hasPrompt(manifest) || manifest.slot_id || manifest.taskId || ids.slot_id)) {
+    const entries = projectTasks(manifest, ids);
+    const origin = manifest.origin ?? manifest.allowed_origin ?? ids.origin ?? (portable ? '*' :
+      manifest.url && new URL(targetKey('web', manifest.url)).origin);
+    for (const { alias, id, spec } of entries) {
+      remember(spec);
+      const key = id ?? (entries.length === 1 ? selected : undefined) ?? alias;
+      candidates.set(key, { origin, accessMode: manifest.accessMode, allowPublicBrowser: manifest.allowPublicBrowser,
+        ...candidates.get(key), ...spec });
+    }
+  }
+  if (selected !== undefined) {
+    const spec = candidates.get(selected);
+    candidates.clear();
+    candidates.set(selected, spec ?? {});
+  }
+  if (!candidates.size) candidates.set('default', {});
+  if (candidates.size > 1 && (values.task !== undefined || values.labels !== undefined)) {
+    throw new Error('Select one saved task with --task-id before overriding its prompt or labels.');
+  }
+
+  const tasks = Object.create(null);
+  const origins = new Set();
+  for (const [id, spec] of candidates) {
+    if (typeof id !== 'string' || !/^[\w-][\w.-]{0,127}$/.test(id) || id === '__proto__') {
+      throw new Error('Use a task ID of 1–128 letters, digits, dots, dashes or underscores.');
+    }
+    const labels = parseLabels(values.labels ?? spec.allowed_labels ?? spec.labels ?? undefined);
+    let prompt = values.task ?? taskPrompt(spec) ?? (values.labels !== undefined ? 'Classify the input.' : undefined);
+    if (typeof prompt !== 'string' || !prompt.trim()) {
+      throw problem('missing_prompt', 'No saved prompt for this task. An ID alone cannot restore its instructions.',
+        'Run eject with --task "your original instructions" and --task-id ID or save the prompt in 4o2.json.');
+    }
+    const schema = spec.schema ?? spec.outputSchema ?? spec.output_schema ?? spec.output_schema_json ??
+      (spec.modality === 'strict_json' ? {} : null);
+    const maxTokens = spec.max_tokens_cap ?? spec.max_output_tokens ?? spec.maxTokens ?? 512;
+    if ((schema !== null && (!record(schema) || labels)) || !Number.isSafeInteger(maxTokens) || maxTokens < 1) {
+      throw new Error('Use a positive token cap and either a JSON object schema or labels.');
+    }
+    const origin = values.origin ?? spec.origin ?? spec.allowed_origin;
+    const server = spec.quickstart === 'service' || spec.accessMode === 'service_only' || spec.allowPublicBrowser === false;
+    const allowPublicBrowser = !server && (origin !== undefined || spec.allowPublicBrowser === true ||
+      spec.quickstart === 'web' || spec.quickstart === 'public-keyless');
+    if (allowPublicBrowser) {
+      const allowed = origin ?? (spec.quickstart === 'public-keyless' ? '*' : defaultWebUrl);
+      try { origins.add(allowed === '*' ? '*' : runtimeOrigin(allowed)); }
+      catch { throw new Error('Use --origin with an exact browser origin without paths or queries.'); }
+    }
+    if (values.labels !== undefined && values.task === undefined && spec.allowed_labels) {
+      const previous = labelInstruction(spec.allowed_labels);
+      if (prompt.endsWith(previous)) prompt = prompt.slice(0, -previous.length);
+    }
+    tasks[id] = { systemPrompt: prompt, labels: labels ?? null, schema, maxTokens, allowPublicBrowser };
+  }
+  if (origins.size > 1) throw new Error('Choose one --origin or export separate tasks with --task-id.');
+  const origin = [...origins][0] ?? '';
+  // Whitelist task fields above, and refuse credentials pasted into a prompt or schema.
+  const exported = JSON.stringify({ tasks, origin });
+  if (/4o2_run_|owner_?token/i.test(exported) || secrets.some(secret => exported.includes(secret))) {
+    throw new Error('Remove credentials from the task configuration before exporting.');
+  }
+  return { tasks, origin };
+}
+
+// This small client can be served by the new host even when the original SDK CDN is offline.
+function browserClient() {
+  const host = globalThis.document?.currentScript?.src;
+  globalThis.O4O2 = { connect(options) {
+    const { taskId, baseUrl, authOrigin } = typeof options === 'string' ? { taskId: options } : options;
+    async function post(path, body, token) {
+      const response = await fetch(new URL(path, baseUrl ?? authOrigin ?? host), {
+        method: 'POST', redirect: 'error', credentials: 'omit', body: JSON.stringify(body),
+        headers: { 'Content-Type': 'application/json', ...(token && { Authorization: 'Bearer ' + token }) },
+      });
+      const data = await response.json();
+      if (!response.ok) throw Object.assign(new Error(data.error), { status: response.status, code: data.error });
+      return data;
+    }
+    return { async run(input, options = {}) {
+      const grant = await post('/v1/oauth/device-grant', { task_id: taskId });
+      return post('/v1/run', { ...(typeof input === 'string' ? { input } : input), ...options, taskId }, grant.access_token);
+    } };
+  } };
+}
+
+function workerSource(vars) {
+  return String.raw`// SPDX-License-Identifier: MIT
+const { default: tasks } = await import('./tasks.json', { with: { type: 'json' } }).catch(error => {
+  // Node 20.0-20.9 requires the older JSON import syntax.
+  if (error.code !== 'ERR_IMPORT_ASSERTION_TYPE_MISSING') throw error;
+  return import('./tasks.json', { assert: { type: 'json' } });
+});
+
+const ids = Object.keys(tasks);
+const encoder = new TextEncoder();
+const client = ${'`'}(${browserClient.toString()})();${'`'};
+
+// Compare fixed-length hashes in both the Workers and Node runtimes.
+async function authenticated(header, key) {
+  if (!key || !header) return false;
+  const hash = text => crypto.subtle.digest('SHA-256', encoder.encode(text));
+  const [a, b] = await Promise.all([hash(header), hash('Bearer ' + key)]);
+  const expected = new Uint8Array(b);
+  return new Uint8Array(a).reduce((diff, byte, i) => diff | (byte ^ expected[i]), 0) === 0;
+}
+
+// Bound the envelope too, allowing room for JSON escapes around a 64 KiB input.
+async function readJson(message) {
+  const decoder = new TextDecoder();
+  let text = '', size = 0;
+  for await (const chunk of message.body) {
+    size += chunk.byteLength;
+    if (size > 524288) throw new RangeError();
+    text += decoder.decode(chunk, { stream: true });
+  }
+  return JSON.parse(text + decoder.decode());
+}
+
+function matchLabel(raw, labels) {
+  let text = raw.trim();
+  if (!text || /[\r\n\v\f\u0085\u2028\u2029]/u.test(text)) return;
+  if (labels.includes(text)) return text;
+  for (const wrapper of ['"', "'", '\x60', '**']) {
+    if (text.startsWith(wrapper) && text.endsWith(wrapper)) {
+      text = text.slice(wrapper.length, -wrapper.length).trim();
+      break;
+    }
+  }
+  if (text.endsWith('.') && !labels.some(label => label.endsWith('.'))) text = text.slice(0, -1);
+  if (labels.includes(text)) return text;
+  const matches = labels.filter(label => label.toLowerCase() === text.toLowerCase());
+  if (matches.length === 1) return matches[0];
+}
+
+export default {
+  async fetch(request, env) {
+    const start = Date.now(), path = new URL(request.url).pathname, method = request.method;
+    const origin = request.headers.get('Origin'), allowed = env.ALLOWED_ORIGIN ?? ${JSON.stringify(vars.ALLOWED_ORIGIN)};
+    const browser = origin && (allowed === '*' || origin === allowed) && ids.some(id => tasks[id].allowPublicBrowser);
+    const headers = new Headers({ Vary: 'Origin', 'Cache-Control': 'no-store' });
+    const reply = (data, status = 200) => {
+      headers.set('X-4O2-Timing-Ms', 'total=' + (Date.now() - start));
+      return Response.json(data, { status, headers });
+    };
+    const fail = (status, error) => reply({ error }, status);
+    if (browser) {
+      headers.set('Access-Control-Allow-Origin', allowed);
+      headers.set('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+      headers.set('Access-Control-Allow-Headers', 'Content-Type, Authorization, DPoP, X-4O2-Timing');
+      headers.set('Access-Control-Expose-Headers', 'X-4O2-Timing-Ms, X-Receipt-Id');
+    }
+    if (method === 'OPTIONS') return browser ? new Response(null, { status: 204, headers }) : fail(403, 'origin_denied');
+    if (method === 'GET' && path === '/health') return reply({ ok: true, mode: 'self-hosted-escape-hatch', tasks: ids });
+    if (method === 'GET' && (path === '/v1/4o2.js' || path === '/4o2.js')) {
+      headers.set('Content-Type', 'application/javascript;charset=utf-8');
+      return new Response(client, { headers });
+    }
+    if (origin && !browser) return fail(403, 'origin_denied');
+    const authorized = await authenticated(request.headers.get('Authorization'), env.SELF_HOST_RUN_KEY);
+    if (method === 'GET' && path === '/v1/models') {
+      const visible = ids.filter(id => authorized || (browser && tasks[id].allowPublicBrowser));
+      if (!visible.length) return fail(401, 'unauthorized');
+      return reply({ object: 'list', data: visible.map(id => ({ id, object: 'model', created: 0, owned_by: 'self' })) });
+    }
+    const chat = path === '/v1/chat/completions', grant = path === '/v1/oauth/device-grant';
+    if (method !== 'POST' || !(chat || grant || path === '/v1/run')) return fail(404, 'not_found');
+    let body;
+    try { body = await readJson(request); }
+    catch (error) { return error instanceof RangeError ? fail(413, 'input_too_large') : fail(400, 'invalid_json'); }
+    const id = chat ? body?.model : body?.taskId ?? body?.slotId ?? body?.task_id ?? body?.slot_id;
+    if (typeof id !== 'string' || !Object.hasOwn(tasks, id)) return fail(404, 'unknown_task');
+    const task = tasks[id];
+    if (grant || task.allowPublicBrowser) {
+      if (!browser || !task.allowPublicBrowser) return fail(403, 'origin_denied');
+      // Public tasks trust only the configured origin. This SDK nonce grants no server access.
+      if (grant) return reply({ access_token: crypto.randomUUID(), token_type: body.dpop_jkt ? 'DPoP' : 'Bearer',
+        expires_in: 300, memory_only: true, scope: 'invoke' });
+    } else if (!authorized) return fail(401, 'unauthorized');
+
+    const messages = body.messages ?? (!chat && [{ role: 'user', content: body.input }]);
+    if (body.stream || !Array.isArray(messages) || !messages.length ||
+        messages.some(m => !['user', 'assistant'].includes(m?.role) || typeof m.content !== 'string')) {
+      return fail(400, 'invalid_input');
+    }
+    if (messages.reduce((n, m) => n + encoder.encode(m.content).length, 0) > 65536) return fail(413, 'input_too_large');
+    const limit = body.maxTokens ?? body.max_tokens ?? body.max_completion_tokens ?? task.maxTokens;
+    if (!Number.isSafeInteger(limit) || limit < 1) return fail(400, 'invalid_max_tokens');
+    const base = env.UPSTREAM_BASE_URL ?? ${JSON.stringify(vars.UPSTREAM_BASE_URL)};
+    const model = env.UPSTREAM_MODEL ?? ${JSON.stringify(vars.UPSTREAM_MODEL)};
+    if (!base || !model || !env.UPSTREAM_API_KEY) return fail(503, 'upstream_not_configured');
+    let choice;
+    try {
+      const url = new URL(base.replace(/\/+$/, '') + '/chat/completions');
+      if (/(^|\.)4o2\.org\.*$/i.test(url.hostname) || url.username || url.password) return fail(503, 'invalid_upstream');
+      let content = task.systemPrompt;
+      if (task.schema) content += '\nReturn a JSON object matching ' + JSON.stringify(task.schema);
+      if (task.labels && !task.labels.every(label => content.includes(label))) {
+        content += '\nReturn exactly one label from ' + JSON.stringify(task.labels) + ' and nothing else.';
+      }
+      const response = await fetch(url.href, {
+        method: 'POST', redirect: 'error', signal: AbortSignal.timeout(25000),
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + env.UPSTREAM_API_KEY },
+        body: JSON.stringify({ model, max_tokens: Math.min(limit, task.maxTokens),
+          messages: [{ role: 'system', content }, ...messages.map(({ role, content }) => ({ role, content }))] }),
+      });
+      if (!response.ok) return fail(502, 'upstream_error');
+      choice = (await readJson(response)).choices?.[0];
+    } catch { return fail(502, 'upstream_error'); }
+    let outputText = choice?.message?.content;
+    if (typeof outputText !== 'string' || ['length', 'content_filter'].includes(choice.finish_reason)) return fail(502, 'invalid_output');
+    if (task.labels) outputText = matchLabel(outputText, task.labels);
+    if (!outputText) return fail(502, 'invalid_output');
+    let outputJson;
+    if (task.schema) {
+      try { outputJson = JSON.parse(outputText); } catch { return fail(502, 'invalid_output'); }
+      if (!outputJson || typeof outputJson !== 'object' || Array.isArray(outputJson)) return fail(502, 'invalid_output');
+    }
+    const receiptId = crypto.randomUUID();
+    headers.set('X-Receipt-Id', receiptId);
+    const result = { outputText, ...(task.labels && { outputLabel: outputText }), outputJson, receiptId };
+    return chat ? reply({ ...result, id: 'chatcmpl-' + receiptId, object: 'chat.completion', model: id,
+      created: Math.floor(start / 1000), choices: [{ index: 0, message: { role: 'assistant', content: outputText }, finish_reason: 'stop' }] })
+      : reply(result);
+  },
+};
+`;
+}
+
+const nodeSource = `// SPDX-License-Identifier: MIT
+import { createServer } from 'node:http';
+import worker from './worker.mjs';
+
+const server = createServer(async (req, res) => {
+  try {
+    const request = new Request(new URL(req.url, 'http://localhost'), {
+      method: req.method, headers: req.headers, duplex: 'half',
+      body: ['GET', 'HEAD'].includes(req.method) ? undefined : req,
+    });
+    const response = await worker.fetch(request, process.env);
+    // Never reuse a socket after rejecting a partially read request.
+    if (request.body && !req.readableEnded) res.setHeader('Connection', 'close');
+    res.writeHead(response.status, Object.fromEntries(response.headers));
+    res.end(new Uint8Array(await response.arrayBuffer()));
+  } catch {
+    if (!res.headersSent) res.writeHead(500, { 'Content-Type': 'application/json' });
+    res.end('{"error":"internal_error"}');
+  }
+});
+
+server.listen(Number(process.env.PORT ?? 8787), () => {
+  console.log('Listening on port ' + server.address().port);
+});
+`;
+
+const deploymentGuide = `# Self-hosted escape hatch
+
+Review \`tasks.json\` and keep its prompts private. All requests use your provider account.
+Set \`UPSTREAM_BASE_URL\` (including the API version) and \`UPSTREAM_MODEL\` for a custom provider.
+Choose a fresh random \`SELF_HOST_RUN_KEY\` for server tasks. Keep both keys on the server.
+For public tasks set \`ALLOWED_ORIGIN\` to your exact website origin. \`*\` allows any site.
+Anyone can forge an Origin outside a browser. Rate-limit public tasks and set a provider spending cap.
+
+**Cloudflare** — Check \`vars\` in \`wrangler.jsonc\`. For server tasks run \`npx wrangler secret put SELF_HOST_RUN_KEY\`.
+Then run \`npx wrangler secret put UPSTREAM_API_KEY && npx wrangler deploy\`.
+**Node 20+** — Export \`UPSTREAM_API_KEY\` and the settings above, then run \`node server.mjs\` (default \`PORT=8787\`).
+Check \`GET /health\` for your task IDs and try a buffered text call before switching traffic.
+
+- Server — \`client = OpenAI(base_url="https://your-worker.example/v1", api_key=os.environ["SELF_HOST_RUN_KEY"])\` (keep \`model=taskId\`).
+- Browser — Load \`https://your-worker.example/v1/4o2.js\` and use \`O4O2.connect({ taskId, baseUrl: "https://your-worker.example" })\`. A local copy of the full SDK uses \`authOrigin\` instead.
+- HTTP — POST \`{"taskId":"...","input":"hello"}\` to \`/v1/run\` with \`Authorization: Bearer <SELF_HOST_RUN_KEY>\`.
+
+## MIT License
+Copyright (c) 2026 create-4o2 contributors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+`;
+
+async function eject() {
+  const provider = values.provider ?? 'groq';
+  if (!Object.hasOwn(providers, provider)) throw new Error('Use --provider groq, openai, openrouter or custom.');
+  const { tasks, origin } = await exportTasks();
+  const [UPSTREAM_BASE_URL, UPSTREAM_MODEL] = providers[provider];
+  const vars = { UPSTREAM_BASE_URL, UPSTREAM_MODEL, ALLOWED_ORIGIN: origin };
+  const config = { name: '4o2-escape-hatch', main: 'worker.mjs', compatibility_date: '2026-12-13',
+    compatibility_flags: ['fetch_redirect_error'],
+    observability: { enabled: true, traces: { enabled: true, head_sampling_rate: 0.01 } }, vars };
+  const out = resolve(values.out ?? '4o2-escape-hatch');
+  const files = {
+    'tasks.json': JSON.stringify(tasks, null, 2) + '\n',
+    'worker.mjs': workerSource(vars),
+    'server.mjs': nodeSource,
+    'wrangler.jsonc': JSON.stringify(config, null, 2) + '\n',
+    'README.md': deploymentGuide,
+  };
+  await mkdir(out, { recursive: true });
+  if (!(await lstat(out)).isDirectory()) throw new Error('Choose a directory without a symlink for --out.');
+  // Check every destination before writing any file, including dangling symlinks.
+  for (const name of Object.keys(files)) {
+    const info = await lstat(join(out, name)).catch(error => { if (error.code !== 'ENOENT') throw error; });
+    if (info && !info.isFile()) throw new Error('Refusing to replace a symlink or directory at ' + name + '.');
+    if (info && !values.force) throw new Error(name + ' already exists. Choose another --out or pass --force.');
+  }
+  for (const [name, content] of Object.entries(files)) {
+    const path = join(out, name);
+    const mode = name === 'tasks.json' ? 0o600 : 0o644;
+    if (values.force) await replaceFile(path, content, mode);
+    else await writeFile(path, content, { flag: 'wx', mode });
+  }
+  const taskIds = Object.keys(tasks);
+  if (values.json) return printJson({ ok: true, out, provider, taskIds, origin, files: Object.keys(files) });
+  console.log('Exported ' + taskIds.length + ' task(s) for ' + provider + ' to ' + out +
+    (origin ? '\nPublic browser origin: ' + origin : '') + '\nFollow README.md to set fresh keys and deploy.');
+}
+
+// A static hint, never a claim that an arbitrary application's fallback runs.
+function fallbackNear(source, index) {
+  const before = source.slice(Math.max(0, index - 2048), index);
+  const after = source.slice(index, index + 2048);
+  const block = before.split(/\bcatch\b/).at(-1);
+  if (/\btry\s*\{/.test(block) && /\}\s*catch\b/.test(after)) return true;
+  return /\.catch\s*\(|\b(?:fallback|onerror)\b/i.test(after.split(';', 1)[0]);
+}
+
+async function blackoutCheck() {
+  const root = resolve(values.dir ?? '.');
+  const warnings = [], unprotected = [], manifests = [], escapeHatches = [];
+  const referenced = new Set(), saved = new Set();
+  let filesScanned = 0, calls = 0, bytes = 0, skipped = false, unbound = 0;
+  async function scan(folder) {
+    const entries = await readdir(join(root, folder), { withFileTypes: true });
+    const config = {};
+    for (const entry of entries) {
+      const name = entry.name, file = join(folder, name), path = join(root, file);
+      if (name.startsWith('.') || path === configDir || entry.isSymbolicLink()) continue;
+      if (entry.isDirectory()) {
+        if (!['node_modules', 'vendor', 'coverage'].includes(name)) await scan(file);
+        continue;
+      }
+      if (!entry.isFile() || !/\.(?:html?|[cm]?[jt]sx?|vue|svelte|jsonc?)$/i.test(name) ||
+          /^(?:quickstart-.*|package-lock)\.json$/.test(name)) continue;
+      const { size } = await lstat(path);
+      if (size > 1024 * 1024 || bytes + size > 16 * 1024 * 1024) { skipped = true; continue; }
+      bytes += size;
+      const source = await readFile(path, 'utf8');
+      filesScanned++;
+      if (['4o2.json', '4o2.public.json', '4o2.file.public.json', 'tasks.json'].includes(name)) {
+        try { config[name] = JSON.parse(source); } catch { warnings.push('Invalid JSON in ' + file); continue; }
+        const specs = config[name];
+        if (name === 'tasks.json' && record(specs) && Object.keys(specs).length && Object.values(specs).every(hasPrompt)) {
+          manifests.push(file);
+          for (const id of Object.keys(specs)) saved.add(id);
+          if (entries.some(item => item.isFile() && item.name === 'worker.mjs')) escapeHatches.push(folder || '.');
+        }
+      }
+      const ids = /(?:\b(?:taskId|slotId|slot_id|task_id)["']?\s*[:=]|O4O2\.connect\s*\()\s*["'`]([\w.-]{1,128})["'`]/g;
+      for (const match of source.matchAll(ids)) referenced.add(match[1]);
+      const hosted = /\b4o2\.org\b/i.test(source);
+      if (!hosted && !/\bO4O2\s*\./.test(source)) continue;
+      if (/<script\b[^>]*\bsrc\s*=\s*["'][^"']*4o2\.org\//i.test(source)) {
+        warnings.push(file + ' loads a script from 4o2.org. Serve a local copy for a blackout.');
+      }
+      if (/\.jsonc?$/.test(name)) continue;
+      const sites = source.matchAll(/\bfetch\s*\(|\baxios\.(?:get|post)\s*\(|\.(?:run|stream|chat\.completions\.create)\s*\(/g);
+      for (const site of sites) {
+        const start = site.index + site[0].length;
+        const host = /^\s*["'`]https?:\/\/([\w.-]+)/i.exec(source.slice(start, start + 256))?.[1];
+        if (host && !/(^|\.)4o2\.org$/i.test(host)) continue;
+        calls++;
+        if (!fallbackNear(source, site.index) && unprotected.at(-1) !== file) unprotected.push(file);
+      }
+    }
+    const manifest = config['4o2.json'];
+    if (record(manifest)) {
+      const file = join(folder, '4o2.json');
+      const ids = config[manifest.target === 'file' ? '4o2.file.public.json' : '4o2.public.json'];
+      try {
+        const entries = projectTasks(manifest, ids ?? {});
+        if (entries.every(({ spec }) => hasPrompt(spec))) manifests.push(file);
+        for (const { id, spec } of entries) {
+          if (id) referenced.add(id);
+          if (!hasPrompt(spec)) continue;
+          if (id) saved.add(id);
+          else unbound++;
+        }
+      } catch { warnings.push('Check the tasks in ' + file); }
+    }
+  }
+  await scan('');
+  if (skipped) warnings.push('Scan incomplete. Some files exceeded the 1 MiB file or 16 MiB project limit.');
+  if (unprotected.length) warnings.push('No nearby try/catch or fallback for possible 4o2.org calls in ' + unprotected.join(', '));
+  const missing = [...referenced].filter(id => !saved.has(id)).length > unbound;
+  if (!manifests.length || missing) warnings.push((missing ? 'A taskId alone cannot restore the prompt. ' : '') +
+    'Save the prompt in 4o2.json or export tasks.json.');
+  const ejectCommand = escapeHatches.length ? undefined : 'npx --yes create-4o2@latest eject';
+  const hasFallback = calls ? !unprotected.length : null;
+  const result = { ok: true, ready: !warnings.length && !ejectCommand, filesScanned, calls, hasFallback,
+    hasPortableTasks: !!manifests.length && !missing, manifests, escapeHatches, unprotected, warnings, ejectCommand };
+  if (values.json) return printJson(result);
+  console.log(['Offline blackout check (static) — ' + filesScanned + ' files',
+    hasFallback === null ? 'No recognizable calls found.' : hasFallback ? 'Found fallback handling near all detected calls.' :
+      'Review fallback handling before a blackout.',
+    'Saved task prompts: ' + (manifests.join(', ') || 'none'),
+    'Self-hosted package: ' + (escapeHatches.join(', ') || 'none'),
+    ...warnings.map(message => 'Warning: ' + message), ejectCommand].filter(Boolean).join('\n'));
+}
+
 async function main() {
   const parsed = parseArgs({ args, options, allowPositionals: true });
   values = parsed.values;
-  if (values.version) return console.log('0.2.2');
+  if (values.version) return console.log('0.2.3');
+  if (command === 'eject' || command === 'blackout-check') {
+    if (values.help) return console.log(usage);
+    const allowed = command === 'eject'
+      ? ['out', 'task', 'task-id', 'labels', 'origin', 'provider', 'state', 'force', 'json'] : ['dir', 'json'];
+    if (parsed.positionals.length || Object.keys(values).some(key => !allowed.includes(key))) {
+      throw new Error('Check the command options with 4o2 --help.');
+    }
+    return command === 'eject' ? eject() : blackoutCheck();
+  }
   const windows = process.platform === 'win32' || (process.env.PSModulePath && !process.env.SHELL);
   shell = values.shell ?? (windows ? 'powershell' : 'posix');
   if (shell === 'sh') shell = 'posix';

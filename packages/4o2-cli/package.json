@@ -1,6 +1,6 @@
 {
   "name": "create-4o2",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "description": "Zero-dependency CLI to connect web apps, games, Roblox/Minecraft servers, bots, and OpenAI SDKs to 4O2 with Run Keys, abundance mode, and passkey saves.",
   "homepage": "https://4o2.org",
   "repository": {

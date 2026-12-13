@@ -71,7 +71,11 @@ if ok and answer then print(answer) else warn("4O2 unavailable") end
 
 ## Service boundary and legacy URL setup
 
-4O2 maintains a shared public AI pool that apps can use directly. Public projects and live or physical art installations are welcome. Use the pool for bounded tasks tied to a specific interaction, such as a button press, a game turn, or an installation event. Unattended bulk processing and autonomous coding loops fall outside that scope. Capacity is limited and varies. See [live pool capacity](https://4o2.org/pool).
+1. **Device & local fallback first.** Bundle fallback rules so your app stays playable offline. For public `t1-lite` text tasks, `localBrowserAi: true` lets the visitor's browser run its own local model with zero input upload and zero cloud cost, falling back to the cloud automatically when needed.
+2. **Project-funded shared pool.** 4O2 funds shared cloud capacity directly so visitors can use your app without an API-key prompt. 4O2 charges no fees, retains no prompts in the gateway, and never trades user data for compute. Check [`GET /v1/pool/status`](https://4o2.org/v1/pool/status) for live routes and capacity.
+3. **Zero-lock-in escape hatch.** Keep your task instructions and [portable JSON saves](https://4o2.org/docs/portable-save.md). Run `npx --yes create-4o2@latest eject` or deploy [escape-hatch](https://github.com/YunongDai2005/4o2-skill/tree/main/escape-hatch) anytime to self-host the same `/v1/run` and `/v1/chat/completions` task contract on your own Cloudflare Worker or Node server with your own provider API key.
+
+Use the [shared pool](https://4o2.org/pool) for bounded tasks tied to a specific interaction, such as a button press, a game turn, or an installation event. Public projects and live or physical art installations are welcome. Unattended bulk processing and autonomous coding loops fall outside that scope.
 
 4O2 charges no fees or revenue share. Tips, ordinary ads, and one-time paid games and tools are welcome. Keep 4O2 capacity out of per-call charges, paid AI subscription tiers, and API resale.
 

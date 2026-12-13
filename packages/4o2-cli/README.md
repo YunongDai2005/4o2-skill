@@ -48,6 +48,21 @@ The smoke test accepts a single label with surrounding whitespace, outer quotes,
 
 Without Node.js, send `{"task":"Return one English sentiment label."}` to `POST https://4o2.org/v1/dev/quickstart`. Save the response privately. It can contain **one-time secrets**. See the [HTTP contract](../../workers/API_CONTRACT.md#three-question-quickstart).
 
+## Leave anytime (`eject` & self-hosting)
+
+```sh
+npx --yes create-4o2@latest blackout-check
+npx --yes create-4o2@latest eject
+```
+
+Run both in your project. Once installed, both commands work offline. `blackout-check [--dir .]` reads local source and config for saved prompts, remote scripts and calls without nearby error handling. Its findings are hints. Test your fallback with the network disabled.
+
+`eject` reads `4o2.json` and public IDs or this project's private quickstart records. Since 0.2.3, quickstart saves the prompt and labels privately. For an older ID, supply `--task-id ID --task "Original instructions" --labels bug,feature,question` (omit labels for free text). Use `--origin https://app.example` for browser access. An origin check alone cannot protect a provider budget.
+
+The five MIT-licensed files in `./4o2-escape-hatch` include the prompts and exclude hosted credentials. Protect that directory. Select `--provider groq` (default), `openai`, `openrouter` or `custom`. Use `--out DIR` for another location or `--force` to replace generated files. Both commands support `--json`.
+
+Follow the generated README to set fresh keys and run `node server.mjs` or deploy a Worker. Keep your task IDs. Point the server SDK's `base_url` to the new host's `/v1`, or load its `/v1/4o2.js` and use `O4O2.connect({ taskId, baseUrl })`. A local copy of the full browser SDK uses `authOrigin: baseUrl`. The package handles buffered text, labels and basic JSON objects.
+
 ## Project commands
 
 On macOS or Linux, install the standalone `4o2` command from `4o2.org` with SHA-256 verification.
