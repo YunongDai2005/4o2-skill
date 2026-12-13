@@ -3,15 +3,20 @@ import { readFileSync } from "node:fs";
 import { runInNewContext } from "node:vm";
 
 // Run the actual inline script. Only the DOM, the clock and the SDK are fakes.
-export function mount(t, folder, { url = "http://localhost:8000/", taskId = "", run, missingSDK = false, fetch } = {}) {
+export function mount(t, folder, { url = "http://localhost:8000/", taskId = "", run, missingSDK = false, fetch, delegate } = {}) {
   const html = readFileSync(new URL("../../" + folder + "/index.html", import.meta.url), "utf8");
   const nodes = {};
-  for (const [, tag, id] of html.matchAll(/<([^>]*\bid="([^"]+)"[^>]*)>/g)) {
-    nodes[id] = {
+  function element(tag) {
+    return {
+      tag, replaceChildren(...children) { this.children = children; },
       hidden: /\bhidden\b/.test(tag), disabled: false, textContent: "",
       setAttribute(name, value) { this[name] = value; },
       focus() { this.focused = true; },
     };
+  }
+  for (const [, tag, id, text] of html.matchAll(/<([^>]*\bid="([^"]+)"[^>]*)>([^<]*)/g)) {
+    nodes[id] = element(tag);
+    nodes[id].textContent = text;
   }
   if (nodes.note) {
     nodes.note.value = html.match(/<textarea[^>]*>([^<]*)<\/textarea>/)[1];
@@ -21,6 +26,7 @@ export function mount(t, folder, { url = "http://localhost:8000/", taskId = "", 
     .map(([, value]) => ({ value, checked: false }));
   const calls = [], connections = [], scripts = [], popups = [];
   const sdk = {
+    delegate,
     connect(config) {
       connections.push(config);
       return {
@@ -39,7 +45,7 @@ export function mount(t, folder, { url = "http://localhost:8000/", taskId = "", 
     document: {
       getElementById: id => nodes[id],
       querySelectorAll: selector => selector === 'input[name="tag"]' ? tags : [],
-      createElement: tag => ({ tag }),
+      createElement: element,
       head: {
         append(script) {
           scripts.push(script.src);

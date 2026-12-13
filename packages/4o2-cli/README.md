@@ -63,6 +63,19 @@ The five MIT-licensed files in `./4o2-escape-hatch` include the prompts and excl
 
 Follow the generated README to set fresh keys and run `node server.mjs` or deploy a Worker. Keep your task IDs. Point the server SDK's `base_url` to the new host's `/v1`, or load its `/v1/4o2.js` and use `O4O2.connect({ taskId, baseUrl })`. A local copy of the full browser SDK uses `authOrigin: baseUrl`. The package handles buffered text, labels and basic JSON objects.
 
+## Plan a local-first tool
+
+```sh
+npx --yes create-4o2@latest plan --need execute --has-local --outbound none --json
+npx --yes create-4o2@latest plan --need execute --target file --outbound selected --json
+```
+
+`plan` works offline. The optional `--outbound none|selected|allow` adds `outboundPolicy` to its JSON. `none` implies `--local-only`. Neither `selected` nor `allow` grants `--allow-online` or changes the app. Implement that choice in the SDK.
+
+Compute known rules and relative device baselines locally. If evidence is clipped or missing, request another capture. Both paths cost **0 calls**. Use `--save-only` if sync is all you need.
+
+For a correction that needs interpretation, call `const flow = O4O2.delegate({ client: taskId, evaluate, outbound, verify })` once, then `await flow.step(observation)`. Return `resolved`, `insufficient` or `delegate` from `evaluate`. Set `outbound` to `"none"`, a function selecting approved evidence, or `"allow"` (default). Verify each proposal against local state and ignore `superseded` replies. [Replay the same, different and missing-evidence cases](https://4o2.org/docs/open-use.md#delegate-one-decision) before handoff.
+
 ## Project commands
 
 On macOS or Linux, install the standalone `4o2` command from `4o2.org` with SHA-256 verification.

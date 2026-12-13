@@ -4,20 +4,23 @@
 | --- | --- |
 | [Classify text on GitHub Pages without exposing an API key](examples/github-pages-text-classifier/) | The feedback note stays in the editor. Choose `bug`, `feature` or `question` by hand. |
 | [Add AI NPC dialogue to an itch.io HTML5 game without player API keys](examples/itchio-html5-npc-dialogue/) | The ferry keeper speaks an authored line. The game still follows the player's choices. |
+| [Reconcile field takes across devices](examples/local-first-delegation/) | Levels, quick tags and original notes remain in the session log. Clipped takes stay unverified. |
 
 [4O2](https://4o2.org/) runs a [shared public pool](#what-the-pool-covers) for user-initiated tasks. Light tasks run on a click without a login popup. A coding agent can set up the project without a human account or an existing key.
 
-**If `4o2.org` goes offline**, both starters still work with manual tags and written dialogue. [Run the blackout drill or self-host the two text tasks](escape-hatch/) on Node 20+ or a Cloudflare Worker.
+**If `4o2.org` goes offline**, the starters still work with manual tags, written dialogue and local take logging. [Run the blackout drill or self-host the classifier and dialogue tasks](escape-hatch/) on Node 20+ or a Cloudflare Worker.
 
 ## Try a starter
 
-Open either `index.html` directly for the manual or authored version. To try the model, run this from the repository root and open the [feedback editor](http://127.0.0.1:8000/examples/github-pages-text-classifier/) or [the ferry](http://127.0.0.1:8000/examples/itchio-html5-npc-dialogue/).
+Open a starter's `index.html` directly for offline use. To try the model, run this from the repository root and open the [feedback editor](http://127.0.0.1:8000/examples/github-pages-text-classifier/), [the ferry](http://127.0.0.1:8000/examples/itchio-html5-npc-dialogue/) or [the field session](http://127.0.0.1:8000/examples/local-first-delegation/).
 
 ```sh
 python3 -m http.server 8000 --bind 127.0.0.1
 ```
 
-The first action on localhost lets the SDK set up a development task. A published copy with an empty `TASK_ID` stays local. **For a fork**, run the command in the [classifier](examples/github-pages-text-classifier/README.md) or [game](examples/itchio-html5-npc-dialogue/README.md) guide once in your own project. Put only the returned public `taskId` in `index.html`. Reusing a creator's ID also reuses their allocation.
+The first model action on localhost lets the SDK set up a development task. A published copy with an empty `TASK_ID` stays local. **For a fork**, run the command in the [classifier](examples/github-pages-text-classifier/README.md), [game](examples/itchio-html5-npc-dialogue/README.md) or [field session](examples/local-first-delegation/README.md) guide once in your own project. Put only the returned public `taskId` in `index.html`. Reusing a creator's ID also reuses their allocation.
+
+In the Field Session & Take Reconciler, compare two phones at 5× different gain. Both read 4.0× their own noise floor with **0 calls**. Use **Outbound Policy** to keep the log local, preview a redacted summary or approve a full note. Only **Suggest edit** delegates a revision through `O4O2.delegate`.
 
 ## Set up a project with a coding agent
 
@@ -68,7 +71,7 @@ Use one bounded call per click, game turn or installation event. Keep a local fa
 - **Project.** 4O2 is an independent, non-commercial project. Reach the project at [contact@4o2.org](mailto:contact@4o2.org).
 - **Funding.** 4O2 charges no fees or revenue share. Tips, ordinary ads and one-time paid games and tools are welcome. Keep 4O2 capacity out of per-call charges, paid AI subscription tiers and API resale.
 - **Privacy.** 4O2 retains no inference prompts, images, outputs or raw IP addresses. For remote runs, the model provider receives the input and applies its own retention policy. Users can opt into cross-device saves or share a nickname or locale. [Privacy](https://4o2.org/privacy)
-- **Self-hosting.** The [MIT-licensed `escape-hatch/`](escape-hatch/) serves `/v1/run` and `/v1/chat/completions` with your task IDs and provider. The [blackout drill](test/escape-hatch.test.mjs) blocks the domain and all subdomains, then checks both starters and both servers.
+- **Self-hosting.** The [MIT-licensed `escape-hatch/`](escape-hatch/) serves `/v1/run` and `/v1/chat/completions` with your task IDs and provider. The [blackout drill](test/escape-hatch.test.mjs) blocks the domain and all subdomains, then checks the classifier, ferry and both servers.
 - **Limits.** URL-free tasks use the limited no-per-call-cost pool. By default it is exempt from app-level minute and day thresholds, with up to 32 concurrent runs per device grant and separate upstream limits. New apps on enforced routes start at 60 requests per rolling minute and 250,000 usage units per UTC day. On `429`, use a local fallback or wait for `Retry-After` when supplied. [Gateway limits](https://4o2.org/docs/ai-guide.md#bursts-and-capacity)
 
 [Skill instructions](skills/4o2-connect/SKILL.md) · [API guide](https://4o2.org/docs/ai-guide.md) · [Button guidelines](https://4o2.org/docs/connect.md) · [Button adaptation roadmap](skills/4o2-connect/references/button-adaptation-roadmap.md)
@@ -87,6 +90,6 @@ Use one bounded call per click, game turn or installation event. Keep a local fa
 | [GitHub Pages text classifier template](https://github.com/YunongDai2005/github-pages-text-classifier) | Click **Use this template** or try the [live feedback classifier](https://yunongdai2005.github.io/github-pages-text-classifier/). |
 | [Single-file GitHub Pages template](https://github.com/YunongDai2005/single-file-ai-html) | Click **Use this template** to publish one `index.html` AI tool on GitHub Pages with no backend. |
 
-Run `node --test test/discovery-templates.test.mjs test/escape-hatch.test.mjs` with Node 20+ to check the starters and self-hosted routes offline. The tests need no packages or keys.
+Run `node --test` with Node 20+ to check the starters and self-hosted routes offline. The tests need no packages or keys.
 
 [MIT license](LICENSE)

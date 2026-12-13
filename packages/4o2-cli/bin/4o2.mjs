@@ -20,7 +20,7 @@ const options = {
   fork: flag, help: flag, 'no-localhost': flag, json: flag, yes: { ...flag, short: 'y' }, config: string, 'no-out': flag,
   input: string, 'input-file': string, expected: string, save: flag, 'disallow-localhost': flag,
   'runtime-origin': string, assurance: string,
-  need: string, provides: string, 'has-local': flag, 'local-only': flag, 'allow-online': flag,
+  need: string, provides: string, 'has-local': flag, 'local-only': flag, 'allow-online': flag, outbound: string,
   minutes: string, calls: string, 'save-only': flag,
   where: string, call: string, service: flag, web: flag, 'public-keyless': flag, 'target-runtime': string, 'stream-profile': string,
   'base-url': string, 'no-smoke': flag, 'app-id': string, 'task-id': string,
@@ -810,10 +810,19 @@ function manifestNeeds(manifest) {
 // This branch runs before project defaults, owner lookup and network setup.
 // Inputs describe needs, not product categories. Never print the manifest.
 async function plan() {
-  if (Object.keys(values).some(k => !['json','config','url','callback','target','task','need','provides','local-only','allow-online','has-local'].includes(k))) {
+  if (Object.keys(values).some(k => !['json','config','url','callback','target','task','need','provides','local-only','allow-online','has-local','outbound'].includes(k))) {
     throw new Error('Plan accepts only public settings and local constraints.');
   }
-  if (values['local-only'] && values['allow-online']) throw new Error('Conflicting network permissions.');
+  const { outbound } = values;
+  if (outbound !== undefined && !['none', 'selected', 'allow'].includes(outbound)) {
+    throw new Error('Use --outbound none, selected or allow.');
+  }
+  const localOnly = values['local-only'] || outbound === 'none';
+  if (localOnly && (values['allow-online'] || (outbound && outbound !== 'none'))) {
+    throw new Error('Conflicting network permissions.');
+  }
+  // The policy describes the intended runtime boundary. It never grants consent.
+  const report = result => printJson(outbound === undefined ? result : { ...result, outboundPolicy: outbound });
   let manifest;
   try { manifest = await readJson(resolve(values.config || '4o2.json')); }
   catch { throw new Error('Cannot read public settings.'); }
@@ -826,18 +835,18 @@ async function plan() {
   const native = input.callback ?? input.redirect_uri;
   const target = input.url ? 'web' : native ? 'native' : input.target === 'file' ? 'file' : 'unknown';
   if (input.target !== undefined && input.target !== 'file' || [input.url,native,input.target].filter(Boolean).length > 1) {
-    return printJson({version:1, decision:'blocked', reason:'ambiguous_target', verified:false, network:false, writes:false});
+    return report({version:1, decision:'blocked', reason:'ambiguous_target', verified:false, network:false, writes:false});
   }
   try {
     if (input.url) targetKey('web',input.url);
     if (native) targetKey('native',native);
   } catch {
-    return printJson({version:1, decision:'blocked', reason:'invalid_target', verified:false, network:false, writes:false});
+    return report({version:1, decision:'blocked', reason:'invalid_target', verified:false, network:false, writes:false});
   }
   const provides = (values.provides ?? '').split(',').map(s=>s.trim()).filter(Boolean);
   if (values['has-local']) provides.push('execute');
-  return printJson(planUse({ target, requires: needs, provides, version: publicConfig.version,
-    localOnly: values['local-only'] ?? publicConfig.localOnly, allowOnline: values['allow-online'] }));
+  return report(planUse({ target, requires: needs, provides, version: publicConfig.version,
+    localOnly: localOnly || publicConfig.localOnly, allowOnline: values['allow-online'] }));
 }
 
 // BEGIN use-plan
@@ -1943,7 +1952,7 @@ async function blackoutCheck() {
 async function main() {
   const parsed = parseArgs({ args, options, allowPositionals: true });
   values = parsed.values;
-  if (values.version) return console.log('0.2.3');
+  if (values.version) return console.log('0.2.4');
   if (command === 'eject' || command === 'blackout-check') {
     if (values.help) return console.log(usage);
     const allowed = command === 'eject'
@@ -1973,7 +1982,7 @@ async function main() {
     throw new Error('Use init --save-only on a website or native callback without a task.');
   }
   if (command !== 'preview' && (values.minutes !== undefined || values.calls !== undefined)) throw new Error('Use these limits with preview.');
-  if (command !== 'plan' && ['need','provides','has-local','local-only','allow-online'].some(k => values[k] !== undefined)) {
+  if (command !== 'plan' && ['need','provides','has-local','local-only','allow-online','outbound'].some(k => values[k] !== undefined)) {
     throw new Error('Use these constraints with 4o2 plan only.');
   }
   if (values.fork) {
@@ -1983,7 +1992,7 @@ async function main() {
   const [operand] = parsed.positionals;
   if (values.help) {
     console.log(usage + (basename(process.argv[1]) === 'setup.mjs' && command === 'setup' ? '' :
-      '\n4o2 plan [--need execute,draft,portable-save,sync,preview] [--has-local] [--provides NAME] [--local-only | --allow-online] [--json]' +
+      '\n4o2 plan [--need execute,draft,portable-save,sync,preview] [--has-local] [--provides NAME] [--local-only | --allow-online] [--outbound none|selected|allow] [--json]' +
       '\n4o2 preview --task TEXT --calls N --minutes N | preview-status ID | preview-stop ID' +
       '\n4o2 init [-y] [--save-only] | sync [--config FILE] [--no-out] | fork [--url URL] | test [slot] [--input TEXT] [--save --expected TEXT] | ship <https-url> | status | retire <old-slot-uuid> | restore <slot-uuid>' +
       '\nCheck each task with sync or status [--runtime-origin ORIGIN|null] [--assurance device|passkey]. Use --json for machine output.'));
@@ -1998,7 +2007,10 @@ async function main() {
     if ((await readJson('4o2.json'))?.localOnly) throw new Error('This project limits work to the local device.');
     return quickstart();
   }
-  if (command === 'plan' && !parsed.positionals.length) return plan();
+  if (command === 'plan') {
+    if (parsed.positionals.length) throw new Error('Use 4o2 plan --help for supported flags.');
+    return plan();
+  }
   if (command.startsWith('preview')) return preview(parsed.positionals);
   values['runtime-origin'] = runtimeOrigin(values['runtime-origin']);
   if (values.assurance !== undefined && !['device', 'passkey'].includes(values.assurance)) {

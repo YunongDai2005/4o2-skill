@@ -44,7 +44,7 @@ The HTTP response includes a public `taskId`, a ready-to-call example and a one-
 The explicit CLI form is `npx --yes create-4o2@latest quickstart --where server --task "Classify into one English label."`. The aliases `--service`, `--web` and `--public-keyless` select `server`, `browser` and `public-http` respectively. To install the standalone `4o2` CLI, run `curl -fsSL https://4o2.org/install.sh | sh`.
 Use `--name` for a separate project, `--labels bug,feature,question` to enforce canonical classification labels, `--base-url` for a custom origin, `--no-smoke` to skip the sample call or `--target-runtime node|python|openai|curl|roblox` for a server example. `4o2 init --service` aliases `4o2 quickstart --service`.
 Run `4o2 doctor --app-id APP_ID --task-id TASK_ID --json` for the revision, matching keys, supply, quarantines, blockers and next command. Omit the IDs when one local project matches.
-Runnable starters: [Text classification on GitHub Pages](https://github.com/YunongDai2005/4o2-skill/tree/main/examples/github-pages-text-classifier) · [NPC dialogue on itch.io](https://github.com/YunongDai2005/4o2-skill/tree/main/examples/itchio-html5-npc-dialogue). For a remix, provision a fresh `taskId` in your copy rather than sharing the original author's ID.
+Runnable starters include [Text classification on GitHub Pages](https://github.com/YunongDai2005/4o2-skill/tree/main/examples/github-pages-text-classifier), [NPC dialogue on itch.io](https://github.com/YunongDai2005/4o2-skill/tree/main/examples/itchio-html5-npc-dialogue) and the [Field Session & Take Reconciler](https://github.com/YunongDai2005/4o2-skill/tree/main/examples/local-first-delegation). Provision a fresh `taskId` for each remix that needs inference.
 
 ### Offline work, previews and saves
 1. **Private temporary trial (1 command, no project needed):** run `4o2 preview --task "..." --calls 10 --minutes 60` and keep the generated HTML/ticket private (never paste tickets into chats, logs, or repos).
@@ -88,6 +88,14 @@ Use the [shared pool](https://4o2.org/pool) for bounded tasks tied to a specific
 2. Map 4O2 capabilities (`input`, multi-turn `messages`, SSE `stream`, schema-validated `strict_json` `outputJson`, `light_vision`, local-first `preferLocal`, per-app `sub`) onto concrete features, characters, or actions in *this specific project*.
 3. Respect the host's visual design: do **not** bolt extra toolbars, badges, or login banners onto minimal or classic UIs (reference implementation: `https://4o2.org/games/counterfeit-monkey/`). Choose an existing interaction that fits the request and preserve working flows.
 4. An `AI supported by 4O2` credit (linking `4O2` to `https://4o2.org/`) is optional. Offer it once; if the developer wants it, place one quiet line where credits already live (about page, end credits, settings, or footer) in the host's own type. If it clashes with the design, leave it out: the only hope is that 4O2 helps more people discover the work.
+
+### Local-first tools and continuous input
+
+1. Identify the decision that changes the user's next action. Compute fixed pixel or color differences, thresholds, slope, duration and deduplication locally. Where justified, remove device bias with `signal / noiseFloor` for stable linear gain or a baseline delta for a fixed offset. **0 runtime calls** is a complete solution. Use `save-only` if only sync is needed.
+2. Check for occlusion, clipped audio, clock gaps and uncalibrated absolute units. Return `insufficient`, mark the result unverified and request the missing evidence locally (0 calls).
+3. Delegate only fresh phrasing, exceptions, mid-stream corrections, references or ambiguity that survives normalization. Create `O4O2.delegate({ client: taskId, evaluate, outbound, verify })` or `ai.delegate({ evaluate, outbound, verify })` once per decision. Feed edits to `step`. Return `resolved`, `insufficient` or `delegate` with evidence and a fallback. Limit each action to one bounded call. Default `latest` aborts pending work, so ignore `superseded` results. Use `discrete` for independent actions.
+4. The developer chooses `outbound`. Use `"none"` for offline work with bundled code, `outbound(evidence)` to select or redact (return `null` to defer), or `"allow"` (default) for approved text or `light_vision` messages. Verify references and permitted actions before accepting a proposal. Preserve the original on failure.
+5. Before handoff, [replay three groups](https://4o2.org/docs/open-use.md#delegate-one-decision) with approved fixtures. A change in gain, lighting or wording should yield the **same** result when irrelevant. A target change must yield a **different** result. Occluded or missing evidence must **defer** with 0 calls.
 
 ## Legacy delivery targets
 
