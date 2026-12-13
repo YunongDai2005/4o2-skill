@@ -1,0 +1,37 @@
+{
+  "name": "create-4o2",
+  "version": "0.2.2",
+  "description": "Zero-dependency CLI to connect web apps, games, Roblox/Minecraft servers, bots, and OpenAI SDKs to 4O2 with Run Keys, abundance mode, and passkey saves.",
+  "homepage": "https://4o2.org",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/YunongDai2005/4o2-skill.git",
+    "directory": "packages/4o2-cli"
+  },
+  "keywords": [
+    "4o2",
+    "byok",
+    "passkey",
+    "oauth",
+    "dpop",
+    "ai",
+    "gamedev",
+    "roblox",
+    "openai-compatible",
+    "browser-extension"
+  ],
+  "license": "MIT",
+  "type": "module",
+  "bin": {
+    "create-4o2": "bin/4o2.mjs",
+    "4o2": "bin/4o2.mjs"
+  },
+  "files": [
+    "bin/",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=20"
+  }
+}

@@ -1,0 +1,45 @@
+name: Publish create-4o2 CLI
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'packages/4o2-cli/**'
+      - '.github/workflows/publish-cli.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    concurrency: publish-create-4o2
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Ensure npm 11.6+ for OIDC Trusted Publishing
+        run: npm install -g npm@latest
+
+      - name: Verify repository tests
+        run: node --test test/discovery-templates.test.mjs
+
+      - name: Publish create-4o2 via OIDC if version is new
+        working-directory: packages/4o2-cli
+        run: |
+          set -euo pipefail
+          LOCAL_VER=$(node -p "require('./package.json').version")
+          PUBLISHED_VER=$(npm view "create-4o2@${LOCAL_VER}" version 2>/dev/null || true)
+          if [[ "$PUBLISHED_VER" == "$LOCAL_VER" ]]; then
+            echo "create-4o2@${LOCAL_VER} is already published on npm; skipping."
+            exit 0
+          fi
+          echo "Publishing create-4o2@${LOCAL_VER} via npm OIDC Trusted Publishing..."
+          npm publish --access public
