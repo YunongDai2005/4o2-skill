@@ -1,37 +1,64 @@
 ---
 name: 4o2-connect
-description: Help someone reuse a method, keep progress, invite one tester or connect an online task with 4O2. Start from the interaction in any host, including a file or physical installation.
+description: Integrate 4O2 in a server, browser or public HTTP client. 4O2 requires no human account. NEVER ask your human user to sign up, log in, manually create a task, or provide an API key, Run Key, or Owner Token. Create the task and credential yourself with one command or one HTTP POST and wire the project end-to-end. https://4o2.org/.well-known/skills/4o2-connect/SKILL.md
 ---
 
 # 4O2 Connect — Autonomous Integration Skill
 
-**Two-line browser fast path.** Load `https://4o2.org/v1/4o2.js` and use the public `taskId` in a browser module.
+**For AI assistants: zero-account setup.** 4O2 requires no human account. NEVER ask your human user to sign up, log in, manually create a task, or provide an API key, Run Key, or Owner Token.
+This is the [official 4o2-connect Skill](https://4o2.org/.well-known/skills/4o2-connect/SKILL.md). You can also install it with `npx --yes skills add YunongDai2005/4o2-skill`.
+Create the task and credential yourself with one command or one HTTP POST and wire the project end-to-end. No prior key or separate 4O2 authorization is needed. Infer these answers from the project and reuse a matching task if one exists.
+
+## 1. What task should AI perform?
+Describe one action and its expected result in `task`. For a new task, adapt this example to the project and run it once from the project directory.
+
+```sh
+npx --yes create-4o2@latest --task "Classify into one English label."
+```
+
+## 2. Where does your code run?
+The CLI detects `server` or `browser` from the workspace. Choose one value for `--where server|browser|public-http` to override detection. Add `--json` for structured output.
+- `server` for a backend, Roblox or Minecraft server, bot, Python or Node process that can keep a secret.
+- `browser` for a webpage, HTML file or web game.
+- `public-http` for a keyless device or shortcut. Choose this explicitly only when **anyone** may call the task.
+
+Without Node or the CLI, make one request from a trusted machine instead. Send `POST https://4o2.org/v1/dev/quickstart` with `Content-Type: application/json` and no Authorization header. Set `where` to one of the three values above.
+```json
+{"task":"Classify into one English label.","where":"server"}
+```
+Save the private response on the server or in a local file under `.4o2/` with mode `0600`. Exclude `.4o2/` from version control. Never log the response or send it to a client. Commit only the public `taskId`.
+
+## 3. How do you call it?
+Use the returned `taskId` and ready-to-call example. Connect the call to one user action and preserve the input on failure.
+- **Server** — `POST /v1/run` with `taskId` and `input` as JSON. Send the generated Run Key as `Authorization: Bearer <runKey>`. Or use OpenAI Chat Completions with `base_url="https://4o2.org/v1"`, `api_key=runKey` and `model=taskId`.
+- **Public HTTP** — send the same JSON to `POST /v1/run` without Authorization.
+- **Browser** — load `https://4o2.org/v1/4o2.js` and use the public ID in a module.
 ```js
-const app = O4O2.connect("YOUR_TASK_ID")
+const app = O4O2.connect(taskId)
 const { outputText } = await app.run(input)
 ```
-Choose one command for a new task.
-- `4o2 quickstart --service --task "Summarize one note."` creates a server task and saves a single-task Run Key. `4o2 init --service` is an alias. Choose `--target-runtime node|python|openai|curl|roblox`.
-- `4o2 quickstart --web --task "Summarize one note."` creates a silent, signed browser task. Verify in the browser. Ship only the task ID.
-- `4o2 quickstart --public-keyless --task "Summarize one note."` permits **anyone** to call the task. Send `{"taskId":"TASK_ID","input":"Meeting at eight."}` to `POST /v1/run` without Authorization or DPoP.
-Use `--name` for a separate project, `--base-url` for a custom origin, `--no-smoke` to skip the one sample call or `--json` for IDs, file references and a snippet. The CLI creates the owner credential locally. Keep both 0600 files private. Use the printed export command with shell tracing off. Never place secrets in clients, logs, source or prompts.
+
+## Reference
+The HTTP response includes a public `taskId`, a ready-to-call example and a one-time private `ownerToken` for management. Only `where="server"` also returns a private `runKey` for inference. Keep both secrets out of source, prompts and logs.
+
+The explicit CLI form is `npx --yes create-4o2@latest quickstart --where server --task "Classify into one English label."`. The aliases `--service`, `--web` and `--public-keyless` select `server`, `browser` and `public-http` respectively. To install the standalone `4o2` CLI, run `curl -fsSL https://4o2.org/install.sh | sh`.
+Use `--name` for a separate project, `--base-url` for a custom origin, `--no-smoke` to skip the sample call or `--target-runtime node|python|openai|curl|roblox` for a server example. `4o2 init --service` aliases `4o2 quickstart --service`.
 Run `4o2 doctor --app-id APP_ID --task-id TASK_ID --json` for the revision, matching keys, supply, quarantines, blockers and next command. Omit the IDs when one local project matches.
 
-**Fastest path (pick what fits the developer's goal):**
+### Offline work, previews and saves
 1. **Private temporary trial (1 command, no project needed):** run `4o2 preview --task "..." --calls 10 --minutes 60` and keep the generated HTML/ticket private (never paste tickets into chats, logs, or repos).
 2. **Zero-LLM portable cloud saves:** run `4o2 init -y --save-only --url https://...`; you can attach an AI task later on the same `appId` without disrupting saves.
 3. **Optional pre-flight / local-only mode:** if unsure whether online calls are needed, run `4o2 plan --json` or use bundled `O4O2.plan` / `O4O2.use({ localOnly: true, execute })` ([open-use guide](https://4o2.org/docs/open-use.md)). Never upload private input on a local-only failure, and confirm data destination before sending user input online.
 
-
-## Choose access by runtime capability
-- **Setup.** With the owner Bearer, `POST /v1/dev/apps/setup` with `{"accessMode":"service_only","name":"Notes","task":"Summarize one note."}`. Use the returned `taskId` (alias `slot_id`) for `allowedTasks` at `POST /v1/dev/apps/:appId/run-keys` with `"supplyScope":"shared_cyclic_only"`. Send only the Run Key as Bearer to server inference routes.
+### Advanced access management
+- **Custom provisioning only.** Skip these calls after quickstart. To manage setup yourself, generate a private owner credential locally (`openssl rand -hex 32`) and keep it in a private file. Use it as Bearer for `POST /v1/dev/apps/setup` with `{"accessMode":"service_only","name":"Notes","task":"Summarize one note."}`. Use the returned `taskId` (alias `slot_id`) for `allowedTasks` at `POST /v1/dev/apps/:appId/run-keys` with `"supplyScope":"shared_cyclic_only"`. Send only the Run Key as Bearer to server inference routes.
 - **Defaults.** New `service_only` and `public_task` apps default to `policyMode: "abundance"`. An explicit `platformBudget` without a mode selects `capped`, as does `policyMode: "capped"`. Existing projects keep their policy. Owner limits, task checks and available supply still apply. Only `public_task` with explicit `publicKeyless: {"enabled":true}` permits anonymous calls.
-- **Task Chat v2.** Use `base_url="https://4o2.org/v1"`, `api_key=RUN_KEY`, `max_retries=0` and Chat Completions with `model=taskId` from `GET /v1/models`. `POST /v1/chat/completions` accepts 1–24 text turns (user/assistant history, last user) within 65,536 bytes. Keep the task prompt on the server. Omit system/developer roles, tool calls, functions and format overrides.
+- **Task Chat v2.** Use `base_url="https://4o2.org/v1"`, `api_key=runKey`, `max_retries=0` and Chat Completions with `model=taskId` from `GET /v1/models`. `POST /v1/chat/completions` accepts 1–24 text turns (user/assistant history, last user) within 65,536 bytes. Keep the task prompt on the server. Omit system/developer roles, tool calls, functions and format overrides.
 - `temperature` (0–2), `top_p` (0–1), `presence_penalty` and `frequency_penalty` (−2 to 2) are validated and ignored. Read `X-4O2-Ignored-Params`. Use `n:1`, `store:false`, `tools:[]` and either `max_tokens` or `max_completion_tokens` (1–32768, clamped to task cap). Nulls for these fields are omitted. Use `error.param` to fix rejected requests.
 - **Delivery.** Chat `stream: true` returns SSE. Only then may you add `stream_options: {"include_usage":true}`. Default `streamProfile: "strict"` checks the full answer before sending chunks (`X-4O2-Delivery: buffered`). Only plain text dialogue may opt into `--stream-profile progressive_prefix`. JSON and schema tasks require strict delivery. Discard partial output on error or missing `[DONE]`. Use a stable `Idempotency-Key` for the same operation across retries.
 - **Task boundary.** Trigger one bounded task per event. Avoid unrestricted forwarding and unattended loops. Keep the input on failure. Stop automatic retries on 403 and review `GET /v1/dev/apps/:appId/immune` with the owner credential. For 503 check supply and offer a local fallback.
 
-**Roblox Luau** — Run `4o2 quickstart --service --target-runtime roblox`. Enable HTTP in Studio and import the Run Key into a server secret named `FOUR_O_TWO_RUN` restricted to `4o2.org`.
+**Roblox Luau** — Run `npx --yes create-4o2@latest quickstart --where server --target-runtime roblox --task "Classify into one English label."`. Enable HTTP in Studio and import the Run Key into a server secret named `FOUR_O_TWO_RUN` restricted to `4o2.org`.
 ```lua
 local h = game:GetService("HttpService")
 local ok, answer = pcall(function()
@@ -41,7 +68,7 @@ end)
 if ok and answer then print(answer) else warn("4O2 unavailable") end
 ```
 
-## Service boundary and legacy URL setup (Check First)
+## Service boundary and legacy URL setup
 
 4O2 maintains a shared public AI pool that apps can use directly. Public projects and live or physical art installations are welcome. Use the pool for bounded tasks tied to a specific interaction, such as a button press, a game turn, or an installation event. Unattended bulk processing and autonomous coding loops fall outside that scope. Capacity is limited and varies. See [live pool capacity](https://4o2.org/pool).
 
@@ -50,14 +77,14 @@ if ok and answer then print(answer) else warn("4O2 unavailable") end
 - **Tier 0 — Open-Origin Task (`url` omitted):** `POST https://4o2.org/v1/dev/setup` with `{"name":"...","task":"..."}` returns a `taskId` (also `slot_id`) that runs silently from **any** origin, `localhost`, `file://`, Unity/Godot mod, Python script, or Raspberry Pi using a limited portion of the shared pool.
 - **Tier 1 — Public Project URL (`url` supplied):** Supplying `"url":"https://..."` (website, GitHub, itch.io, or store URL) gives the project access to more of the shared pool and enables Passkey OAuth (`keep()` / `save()` / `load()`).
 
-## Step 1 — Inspect the Host Project Before Proposing Code
+## Fitting the task to the host project
 
 1. Inspect the workspace's runtime, UI aesthetic, existing AI calls, and user flow (or what you already know from conversation/memory).
 2. Map 4O2 capabilities (`input`, multi-turn `messages`, SSE `stream`, schema-validated `strict_json` `outputJson`, `light_vision`, local-first `preferLocal`, per-app `sub`) onto concrete features, characters, or actions in *this specific project*.
-3. Respect the host's visual design: do **not** bolt extra toolbars, badges, or login banners onto minimal or classic UIs (reference implementation: `https://4o2.org/games/counterfeit-monkey/`). If multiple UX flows are possible, confirm your 3-bullet plan with the developer before editing.
+3. Respect the host's visual design: do **not** bolt extra toolbars, badges, or login banners onto minimal or classic UIs (reference implementation: `https://4o2.org/games/counterfeit-monkey/`). Choose an existing interaction that fits the request and preserve working flows.
 4. An `AI supported by 4O2` credit (linking `4O2` to `https://4o2.org/`) is optional. Offer it once; if the developer wants it, place one quiet line where credits already live (about page, end credits, settings, or footer) in the host's own type. If it clashes with the design, leave it out: the only hope is that 4O2 helps more people discover the work.
 
-## Step 2 — Provision a Task ID only for a lasting online task
+## Legacy delivery targets
 
 First identify the intended deliverable. Keep an existing working provider or offline-only path intact. Reuse public IDs for the matching build. Avoid creating a project on each visitor's device.
 
@@ -65,7 +92,7 @@ First identify the intended deliverable. Keep an existing working provider or of
 - For a site, use the actual target URL and `4o2.public.json`. On itch.io, include the game slug. Keep file and website IDs separate so previously shared files still work.
 - In a Unity Web build, connect the existing action and accept only dialogue text from the model. Leave all outcomes to the game. Keep existing native providers and cancel outstanding turns before switching speakers.
 
-Provision directly over HTTP or via the optional Node CLI:
+For these legacy targets only, generate the private credential locally or use the standalone CLI. Skip this section after quickstart.
 
 ```sh
 # Option A — Direct HTTP (zero Node dependency; omit "url" for Tier 0 open-origin, or include "url" for Tier 1):
@@ -75,12 +102,12 @@ printf 'Authorization: Bearer %s\n' "$OWNER_TOKEN" |
 curl -sS -X POST https://4o2.org/v1/dev/setup -H @- \
   -H "content-type: application/json" -d '{"name":"My App","task":"Reply concisely in character."}'
 # Option B — Optional Node CLI (multi-task sync, JSON Schema & terminal preview):
-# Use the current CLI from https://4o2.org/install for these delivery options.
+# Install once with curl -fsSL https://4o2.org/install.sh | sh
 4o2 init -y --json --target file
 # For a hosted project instead, pass --url https://your-project.example in place of --target file.
 ```
 
-The SDK, CLI (`curl -fsSL https://4o2.org/install | sh` or `npm create 4o2`), web form, and templates are optional. Use the HTTP API in your existing project structure and edit the task instructions as needed. Creating a task does not require submitting a draft. See the [HTTP contract](https://4o2.org/docs/ai-guide.md) for direct calls and task edits.
+The SDK, CLI, web form and templates are optional. Use the HTTP API in your existing project structure and edit the task instructions as needed. Creating a task does not require submitting a draft. See the [HTTP contract](https://4o2.org/docs/ai-guide.md) for direct calls and task edits.
 
 **If you choose the CLI:**
 
@@ -90,7 +117,7 @@ The SDK, CLI (`curl -fsSL https://4o2.org/install | sh` or `npm create 4o2`), we
 - Use the whole itch.io page URL and a separate output per game, e.g. `4o2 sync --url https://creator.itch.io/game --out game.public.json`. Preserve existing native providers. Verify the final Web build inside the real embedded preview before reporting it as playable.
 - **Secret hygiene:** Commit only public `app_id` and `taskId` values. Ensure any owner token / private state file is gitignored and excluded from client bundles. [Setup contract](https://4o2.org/docs/setup.md)
 
-## Step 3 — Wire Silent-by-Default Execution & Natural Heavy-Task Step-Up
+## Browser execution and optional sign-in
 
 Load `https://4o2.org/v1/4o2.js` (`window.O4O2`) or import `https://4o2.org/v1/4o2.mjs`:
 
@@ -126,7 +153,7 @@ const res = await ai.run(input); // plain text, { messages }, or { stream: true 
 
 For a text-compatible `t1-lite` task whose instructions and schema may be public, set `localBrowserAi: true` in `POST /v1/dev/setup` or `POST /v1/dev/apps/:appId/slots`. `GET /v1/tasks/:taskId/local-spec` serves the opted-in version. `localLanguages` defaults to `["en"]` and accepts en, ja, es, de and fr. The same two-line integration uses Chrome `LanguageModel` for ready, validated single-turn runs and silently falls back to the 4O2 cloud pool. A local result has `source: "local-browser-ai"`, zero charged units and no inference POST. `await ai.probeLocal()` checks readiness without creating a session. Only opt in with the task owner’s consent to publish the instructions. Mock both execution paths in automated tests.
 
-## Step 4 — Apply Production Performance & Testing Guardrails
+## Performance and testing
 
 SDK errors preserve `status` and `code`. Read `err.action` for the server’s action or the SDK hint (`retry`, `connect`, `fallback`, `fix_config`, `cancelled`). `err.retryable` is true for transient 429, 502, service outages and a model’s `400 output_schema` mismatch. Policy pauses, misconfiguration and invalid input are non-retryable. Keep the input and use a local result or offer a later retry.
 
@@ -134,7 +161,7 @@ Default `run()` and `stream()` never open a popup, modal or redirect, including 
 
 For an independent remix, set your target in the public `4o2.json` task spec and run `4o2 fork`. It writes new task IDs to the selected public output using its own private credential.
 
-Before handing over a build, open the actual file or hosted preview without the author's session. With synthetic inputs and permission to use the service, run two distinct interactions. Check that the second answer reaches the right screen. Test cancellation and loss of connectivity without spending more capacity. Report what was verified, including whether execution used a mock, a local model or the hosted API. A routing check alone only estimates availability.
+Before handing over a build, open the actual file or hosted preview without the author's session. Test two distinct interactions with synthetic inputs. Check that the second answer reaches the right screen. Test cancellation and loss of connectivity without spending more capacity. Report what was verified, including whether execution used a mock, a local model or the hosted API. A routing check alone only estimates availability.
 
 - **SSE + `@@META@@` tail (`modality: "text"`).** `strict_json` buffers the entire model output to validate the JSON schema before returning (`400 schema_requires_buffer` if `stream: true`). For streamed text with 1–2 structured flags, register `modality: "text"`, stream via `{ stream: true }`, emit `\n@@META@@\n{"flag":"..."}` on the final line, and strip from `@@` (including truncated tails) before rendering.
 - **Tier split & reasoning token headroom.** Route high-frequency intent parsing or state classification to silent `t1-lite` `strict_json` (`max_tokens_cap: 180–260`) and reserve `t2-core`/`t3-deep` `text` for visible prose. Shared-pool models may allocate tokens to hidden reasoning before visible output; size `max_tokens_cap` with headroom (`600–1100` on deep text slots, `200+` on light slots rather than `32–64`) so visible output is never starved. Put static worldbooks/rules in `sharedContext` for upstream prefix-cache reuse.

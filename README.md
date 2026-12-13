@@ -4,7 +4,7 @@
 
 4O2 charges no fees or revenue share. Tips, ordinary ads, and one-time paid games and tools are welcome. Keep 4O2 capacity out of per-call charges, paid AI subscription tiers, and API resale.
 
-This repository contains the public **4o2-connect** agent skill and runnable examples. [Play live works](https://4o2.org/explore)
+This repository contains the public **4o2-connect** agent skill and runnable examples. **4O2 requires no human account** — AI coding agents can install the skill (`npx --yes skills add YunongDai2005/4o2-skill`) and provision a task + credential autonomously in one command (`npx --yes create-4o2@latest --task "..."`) or one HTTP request (`POST https://4o2.org/v1/dev/quickstart`). [Play live works](https://4o2.org/explore)
 
 ## Run once on localhost or with one task ID
 
@@ -27,7 +27,7 @@ Light tasks run silently on the first click. Offer Passkey verification when a p
 
 | Platform | What the complete recipe includes |
 | --- | --- |
-| Any server, Roblox, Minecraft, bot, Shortcuts, n8n, or hardware | Run `4o2 quickstart --service` to create an `abundance` task and mint a scoped Run Key (`4o2_run_...`). Call plain `POST https://4o2.org/v1/run` (5 lines of Roblox Luau, Node `fetch`, Python, or `curl`) or point any OpenAI SDK at `https://4o2.org/v1` with `model: "<taskId>"`. |
+| Any server, Roblox, Minecraft, bot, Shortcuts, n8n, or hardware | Run `npx --yes create-4o2@latest --where server --task "..."` (or `POST https://4o2.org/v1/dev/quickstart` with `{"task":"...","where":"server"}`) to create a task and mint a scoped Run Key (`4o2_run_...`) in one step. Call plain `POST https://4o2.org/v1/run` (5 lines of Roblox Luau, Node `fetch`, Python, or `curl`) or point any OpenAI SDK at `https://4o2.org/v1` with `model: "<taskId>"`. |
 | Static web / React / Vite | Single-ID silent connection (`O4O2.connect("your-task-id")`), hover prewarm, 24h DPoP silent device grants, optional `ai.keep()` passkey cross-device saves, optional `AI supported by 4O2` credit, and `preferLocal`. |
 | HTML5 games / Godot Web / Unity WebGL | A single-file NPC game and browser bridges for player-initiated dialogue. Start with one task ID. Add your itch.io project URL when you need Passkey or broader pool access. |
 | Chrome extension / Manifest V3 | Packaged SDK, extension CSP, and direct in-panel `chrome-extension://<id>` passkey sign-in (`launchWebAuthFlow` fallback). |
@@ -46,7 +46,7 @@ Light tasks run silently on the first click. Offer Passkey verification when a p
 ## Install the agent skill
 
 ```sh
-npx skills add YunongDai2005/4o2-skill
+npx --yes skills add YunongDai2005/4o2-skill
 ```
 
 [Skill instructions](skills/4o2-connect/SKILL.md) · [API guide](https://4o2.org/docs/ai-guide.md) · [Button guidelines](https://4o2.org/docs/connect.md) · [Button adaptation roadmap](skills/4o2-connect/references/button-adaptation-roadmap.md)
