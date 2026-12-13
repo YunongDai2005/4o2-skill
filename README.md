@@ -64,12 +64,12 @@ Tasks created without a project URL can run from any origin, including `file://`
 
 ## What the pool covers
 
-**Device-local first.** Use `preferLocal` or an enabled browser model when the device can do the work. Local results use no pool capacity. **4O2 funds shared cloud capacity directly** and never trades user data for compute.
+**Device-local first.** Use `preferLocal` or an enabled browser model when the device can do the work. Local results use no pool capacity. **4O2 includes a built-in shared tier for interactive tasks** and never trades user data for compute.
 
 Use one bounded call per click, game turn or installation event. Keep a local fallback. Capacity varies, and the pool excludes unattended bulk processing and autonomous coding loops. [Live capacity](https://4o2.org/pool) · [Play live works](https://4o2.org/explore)
 
-- **Project.** 4O2 is an independent, non-commercial project. Reach the project at [contact@4o2.org](mailto:contact@4o2.org).
-- **Funding.** 4O2 charges no fees or revenue share. Tips, ordinary ads and one-time paid games and tools are welcome. Keep 4O2 capacity out of per-call charges, paid AI subscription tiers and API resale.
+- **About.** 4O2 is lightweight infrastructure for sharing small AI tools and games. Reach the team at [contact@4o2.org](mailto:contact@4o2.org).
+- **Shared tier.** 4O2 charges no fees or revenue share. Tips, ordinary ads and one-time paid games and tools are welcome. Keep 4O2 capacity out of per-call charges, paid AI subscription tiers and API resale.
 - **Privacy.** 4O2 retains no inference prompts, images, outputs or raw IP addresses. For remote runs, the model provider receives the input and applies its own retention policy. Users can opt into cross-device saves or share a nickname or locale. [Privacy](https://4o2.org/privacy)
 - **Self-hosting.** The [MIT-licensed `escape-hatch/`](escape-hatch/) serves `/v1/run` and `/v1/chat/completions` with your task IDs and provider. The [blackout drill](test/escape-hatch.test.mjs) blocks the domain and all subdomains, then checks the classifier, ferry and both servers.
 - **Limits.** URL-free tasks use the limited no-per-call-cost pool. By default it is exempt from app-level minute and day thresholds, with up to 32 concurrent runs per device grant and separate upstream limits. New apps on enforced routes start at 60 requests per rolling minute and 250,000 usage units per UTC day. On `429`, use a local fallback or wait for `Retry-After` when supplied. [Gateway limits](https://4o2.org/docs/ai-guide.md#bursts-and-capacity)

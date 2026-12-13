@@ -28,6 +28,6 @@ With a blank ID, only HTTP(S) on `localhost`, `127.0.0.1` or `[::1]` can start a
 
 The page loads [the browser SDK](https://4o2.org/v1/4o2.js) on demand and passes the note as text, up to 1,200 characters. A light task runs without login popups. The gateway retains no prompts or replies. The selected model provider receives the note under its own terms. Tag sensitive feedback by hand to keep it on the device. [Privacy](https://4o2.org/privacy)
 
-The page trims whitespace and folds case, then checks the whole label. It accepts ` BUG ` and rejects `Sure! Bug` and `billing`. A missing SDK, timeout, busy pool or unexpected reply leaves the note editable and all three tags available. Donated API allowances fund the shared pool. Keep calls tied to a reader's click and leave bulk queues out of this page.
+The page trims whitespace and folds case, then checks the whole label. It accepts ` BUG ` and rejects `Sure! Bug` and `billing`. A missing SDK, timeout, busy pool or unexpected reply leaves the note editable and all three tags available. Light interactive calls run on 4O2's built-in shared tier. Keep calls tied to a reader's click and leave bulk queues out of this page.
 
 [Agent skill](../../skills/4o2-connect/SKILL.md) · [Pool capacity](https://4o2.org/pool) · [MIT license](../../LICENSE)

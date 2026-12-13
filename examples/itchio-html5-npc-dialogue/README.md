@@ -32,7 +32,7 @@ With a blank ID the game uses written dialogue everywhere except HTTP(S) on `loc
 
 The game asks for one short line per choice. It sends only the current location and a written scene cue to [4O2](https://4o2.org/). Light tasks run without player keys or login popups. The gateway retains no prompts or replies. The model provider processes the cue under its own terms. [Privacy](https://4o2.org/privacy)
 
-Donated API allowances fund the shared pool. A timeout, a busy pool (`429` or `503`) or a malformed reply uses the line for that exact choice. The page ignores overlapping clicks and never calls the model from a timer or render loop. **Cross again** resets the game locally.
+Light interactive calls run on 4O2's built-in shared tier. A timeout, a busy pool (`429` or `503`) or a malformed reply uses the line for that exact choice. The page ignores overlapping clicks and never calls the model from a timer or render loop. **Cross again** resets the game locally.
 
 To write a new scene, edit the `turns` array. Keep the cost and other rules in the game, give Nell only what she can observe in `cue`, and write a `line` you would happily ship on its own.
 
