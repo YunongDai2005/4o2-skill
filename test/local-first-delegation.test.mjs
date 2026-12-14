@@ -201,14 +201,14 @@ test("an in-flight suggestion cannot overwrite a new note, take, local policy or
   }
 });
 
-test("CLI 0.2.4 keeps planning offline and only adds outboundPolicy on request", () => {
+test("CLI 0.2.5 keeps planning offline and only adds outboundPolicy on request", () => {
   const tool = fileURLToPath(new URL("packages/4o2-cli/bin/4o2.mjs", root));
   function cli(...args) {
     const result = spawnSync(process.execPath, [tool, ...args], { cwd: root, encoding: "utf8" });
     assert.equal(result.status, 0, result.stderr);
     return result.stdout.trim();
   }
-  assert.equal(cli("--version"), "0.2.4");
+  assert.equal(cli("--version"), "0.2.5");
   assert.equal(JSON.parse(read("packages/4o2-cli/package.json")).version, cli("--version"));
   const args = ["plan", "--need", "execute", "--target", "file", "--json"];
   const plan = JSON.parse(cli(...args));

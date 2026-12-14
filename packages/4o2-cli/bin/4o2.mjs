@@ -361,6 +361,7 @@ async function request(ctx, route, method = 'GET', body, extraHeaders = {}) {
     if (route === '/v1/dev/quickstart' && body.labels && response.status === 400 && code === 'invalid_quickstart' &&
         typeof failure.explanation === 'string' && failure.explanation.endsWith('Optional fields are where, call, name and stream.')) {
       const { labels, ...compatible } = body;
+      ctx.clientLabelsOnly = true;
       return request(ctx, route, method, compatible);
     }
     throw Object.assign(problem(code, 'HTTP ' + response.status + ' on ' + route, remedy(code, ctx)), { status: response.status });
@@ -984,7 +985,7 @@ async function quickChoices() {
 
 function remedy(code, ctx) {
   switch (code) {
-    case 'setup_conflict': return 'Use the original settings or pass a new --name. Existing apps keep their policy and instructions.';
+    case 'setup_conflict': return 'Use the original instructions and labels or choose a new --name. Rerunning setup does not edit a task.';
     case 'invalid_stream_profile': return 'Use --stream-profile strict for JSON, schema and vision tasks.';
     case 'label_mismatch': return 'The reply was not one of the allowed labels. Ask for exactly one label without explanation.';
     case 'invalid_slot_prompt': case 'invalid_task_contract': case 'pass_through_task_rejected':
@@ -1384,16 +1385,16 @@ function taskName(task) {
 }
 
 async function quickstart() {
-  const labels = parseLabels(values.labels);
+  const requestedLabels = parseLabels(values.labels);
   const { task: instruction, where, mode, runtime, legacy } = await quickChoices();
-  const task = labelTask(instruction, labels);
+  const task = labelTask(instruction, requestedLabels);
   const service = mode === 'service', anonymous = mode === 'public-keyless';
   let streamProfile = values['stream-profile'];
   if (streamProfile !== undefined && !['strict', 'progressive_prefix'].includes(streamProfile)) throw new Error('Invalid --stream-profile.');
-  if (labels && streamProfile) streamProfile = 'strict';
+  if (requestedLabels && streamProfile) streamProfile = 'strict';
   const name = (values.name ?? (legacy ? basename(process.cwd()) || 'My App' : taskName(task))).trim().slice(0, 128);
   if (!name || (task !== undefined && (!task.trim() || task.length > 4096))) throw new Error('Use a nonempty name and a task up to 4096 characters.');
-  const ctx = await quickContext(mode, name, !legacy && values.name === undefined ? task : undefined, labels);
+  const ctx = await quickContext(mode, name, !legacy && values.name === undefined ? task : undefined, requestedLabels);
   const accessMode = service ? 'service_only' : 'public_task';
   const first = !legacy && !ctx.appId && !ctx.state.pending_mint;
   let app;
@@ -1402,7 +1403,7 @@ async function quickstart() {
     // the next invocation reconciles the owned task instead of minting twice.
     if (service) await saveState(ctx, { pending_mint: 'quickstart' });
     try {
-      app = await request(ctx, '/v1/dev/quickstart', 'POST', { task, where, call: runtime, labels,
+      app = await request(ctx, '/v1/dev/quickstart', 'POST', { task, where, call: runtime, labels: requestedLabels,
         ...(values.name !== undefined && { name }), ...(streamProfile && { stream: streamProfile === 'progressive_prefix' }) });
     } catch (error) {
       // A rejection is definitive. Leave the marker intact for an ambiguous
@@ -1421,6 +1422,7 @@ async function quickstart() {
     const resume = profile => request(ctx, '/v1/dev/apps/setup', 'POST', {
       name: values.name === undefined && ctx.state.name || name, accessMode, policyMode: 'abundance',
       task: task ?? (ctx.appId ? undefined : defaultTask), streamProfile: profile, app_id: ctx.appId,
+      slot_id: ctx.taskId, labels: requestedLabels,
       ...(anonymous && { publicKeyless: { enabled: true } }),
     });
     let profile = streamProfile;
@@ -1443,17 +1445,31 @@ async function quickstart() {
   }
   const taskId = app.taskId ?? app.slot_id;
   ctx.taskId = taskId;
+  // A successful resume alone does not confirm the server's output contract.
+  // Preserve any one-time key even if a first response lacks confirmation.
+  if (requestedLabels && !ctx.clientLabelsOnly && JSON.stringify(app.labels) !== JSON.stringify(requestedLabels)) {
+    if (first) {
+      await saveState(ctx, { app_id: ctx.appId, slot_id: taskId });
+      if (service) await serviceSecret(ctx, app, true);
+    }
+    throw problem('labels_unconfirmed', 'The server did not confirm the requested labels.',
+      'Check the saved task and server version. Rerunning setup does not change an existing task.');
+  }
+  const labels = ctx.clientLabelsOnly ? requestedLabels : parseLabels(app.labels ?? undefined);
   // Keep the confirmed prompt in the private project record for offline export.
   // Key repair can resume a task without resending its instructions.
   await saveState(ctx, { app_id: ctx.appId, slot_id: taskId, quickstart: mode, revision: app.revision,
     task: task?.trim() ?? ctx.state.task ?? (ctx.state.app_id ? undefined : defaultTask),
-    allowed_labels: labels ?? ctx.state.allowed_labels ?? app.labels });
+    allowed_labels: ctx.clientLabelsOnly ? undefined : labels });
   const key = service ? await serviceSecret(ctx, app, first) : undefined;
   const verification = mode === 'web' || values['no-smoke']
     ? { skipped: true, reason: mode === 'web' ? 'verify_in_browser' : 'no_smoke' } : await smoke(ctx, key?.secret, labels);
   const ok = verification.ok !== false;
   const snippet = recipe(runtime, ctx.server, taskId, anonymous, labels);
-  const warning = anonymous ? 'Keyless public HTTP. Anyone can call this task and consume its available capacity.' : undefined;
+  const warning = [
+    anonymous && 'Keyless public HTTP. Anyone can call this task and consume its available capacity.',
+    ctx.clientLabelsOnly && 'This server rejected --labels. Only the example and CLI check labels locally.',
+  ].filter(Boolean).join(' ') || undefined;
   const shellCommands = key && exportCommands(key.secretLocation);
   // Describe the generated recipe. Progressive delivery is opt-in per Chat
   // request, even when the registered revision permits it.
@@ -1480,8 +1496,10 @@ async function quickstart() {
       ? 'Enable HTTP and import ' + key.secretLocation + ' as the server secret FOUR_O_TWO_RUN restricted to ' + new URL(ctx.server).hostname + '.'
       : 'Enable HTTP requests in Roblox. No secret is needed.' : result.exportCommand,
     result.sdk && 'Load ' + result.sdk + ' first and run in a browser module.',
-    verification.skipped ? legacy && 'Verification skipped (' + verification.reason + ')' : ok ? legacy && 'Verified ' + (verification.receiptId ?? '') :
-      'Verification failed (' + verification.error + '). ' + result.hint,
+    mode === 'web' && 'Task registered. Not yet tested in the target browser. Run it from the final page or file.',
+    mode !== 'web' && verification.skipped && 'Verification skipped (' + verification.reason + ')',
+    legacy && verification.ok && 'Verified ' + (verification.receiptId ?? ''),
+    !ok && 'Verification failed (' + verification.error + '). ' + result.hint,
     times, (legacy || process.env.npm_command === 'exec' || ['setup.mjs', 'create-4o2'].includes(basename(process.argv[1]))) && result.doctor,
     '\n' + snippet,
   ].filter(Boolean).join('\n')));
@@ -1952,7 +1970,7 @@ async function blackoutCheck() {
 async function main() {
   const parsed = parseArgs({ args, options, allowPositionals: true });
   values = parsed.values;
-  if (values.version) return console.log('0.2.4');
+  if (values.version) return console.log('0.2.5');
   if (command === 'eject' || command === 'blackout-check') {
     if (values.help) return console.log(usage);
     const allowed = command === 'eject'

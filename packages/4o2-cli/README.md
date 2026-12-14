@@ -39,15 +39,14 @@ Paste the printed `$env:RUN_KEY = (Get-Content -LiteralPath '…' -Raw).Trim()` 
 ## Require one label
 
 ```sh
-npx --yes create-4o2@latest --where browser --labels bug,feature,question --task "Classify one feedback note." --json
-npx --yes create-4o2@latest --where server --labels bug,feature,question --task "Classify one issue."
+npx --yes create-4o2@latest --where server --task "Classify one issue." --labels bug,feature,question
 ```
 
-Give `--labels` 1–32 unique, nonempty labels separated by commas. Use a single line per label and up to 64 UTF-8 bytes per label, 1024 bytes total. The CLI trims each label, sends the list to quickstart and includes a label check in the example. On older servers that reject the field, the CLI includes the list in the task instructions and checks replies locally.
+Give `--labels` 1–32 unique, nonempty labels separated by commas. Use a single line per label and up to 64 UTF-8 bytes per label, 1024 bytes total. The CLI trims each label, sends the list to quickstart and includes a label check in the example. Rerunning with the same named task or `--state` verifies the labels. It stops if they differ or the server cannot confirm them. Edit the task separately to change the list. If an older server explicitly rejects the field during creation, the CLI warns that only the snippet and smoke test check replies locally.
 
 The smoke test accepts a single label with surrounding whitespace, outer quotes, a single final period or an unambiguous case difference. Extra prose fails with exit code 1 and `smoke.reason` set to `label_mismatch`. The CLI keeps the saved key for a retry.
 
-Without Node.js, send `{"task":"Return one English sentiment label."}` to `POST https://4o2.org/v1/dev/quickstart`. Save the response privately. It can contain **one-time secrets**. See the [public HTTP setup guide](https://4o2.org/docs/setup.md).
+Without Node.js, send `{"task":"Return one English sentiment label."}` to `POST https://4o2.org/v1/dev/quickstart`. Save the response privately. It can contain **one-time secrets**. See the [public HTTP setup guide](https://4o2.org/docs/setup.md), [browser connection guide](https://4o2.org/docs/connect.md) and [HTTP reference](https://4o2.org/llms-full.txt).
 
 ## Leave anytime (`eject` & self-hosting)
 
@@ -62,7 +61,7 @@ Run both in your project. Once installed, both commands work offline. `blackout-
 
 The five MIT-licensed files in `./4o2-escape-hatch` include the prompts and exclude hosted credentials. Protect that directory. Select `--provider groq` (default), `openai`, `openrouter` or `custom`. Use `--out DIR` for another location or `--force` to replace generated files. Both commands support `--json`.
 
-Follow the generated README to set fresh keys and run `node server.mjs` or deploy a Worker. Keep your task IDs. Point the server SDK's `base_url` to the new host's `/v1`, or load its `/v1/4o2.js` and use `O4O2.connect({ taskId, baseUrl })`. A local copy of the full browser SDK uses `authOrigin: baseUrl`. The generated browser client provides only `connect()` and `run()` for buffered text, labels and basic JSON objects. Streaming, `delegate()`, local adapters, device pairing and hosted saves need separate implementations. Check scripts, provider access and allowed origins, then block 4o2.org and test both success and fallback before switching traffic.
+Follow the generated README to set fresh keys and run `node server.mjs` or deploy a Worker. Keep your task IDs. Point the server SDK's `base_url` to the new host's `/v1`, or load its `/v1/4o2.js` and use `O4O2.connect({ taskId, baseUrl })`. A local copy of the full browser SDK uses `authOrigin: baseUrl`. The exported browser SDK supports only `connect` and `run` for buffered text, labels and basic JSON objects. Replace dependencies on streaming, delegation, device pairing, passkeys or cloud saves before switching hosts.
 
 ## Plan a local-first tool
 
@@ -71,7 +70,7 @@ npx --yes create-4o2@latest plan --need execute --has-local --outbound none --js
 npx --yes create-4o2@latest plan --need execute --target file --outbound selected --json
 ```
 
-`plan` works offline. The optional `--outbound none|selected|allow` adds `outboundPolicy` to its JSON. `none` implies `--local-only`. Neither `selected` nor `allow` grants `--allow-online` or changes the app. Implement that choice in the SDK. Planning does not enable a public task specification or set the model's `localPolicy`. See [local models and paired devices](https://github.com/YunongDai2005/4o2-skill/blob/main/skills/4o2-connect/SKILL.md#local-models-and-paired-devices).
+`plan` works offline. The optional `--outbound none|selected|allow` adds `outboundPolicy` to its JSON. `none` implies `--local-only`. Neither `selected` nor `allow` grants `--allow-online` or changes the app. Implement that choice in the SDK.
 
 Compute known rules and relative device baselines locally. If evidence is clipped or missing, request another capture. Both paths cost **0 calls**. Use `--save-only` if sync is all you need.
 
