@@ -970,21 +970,29 @@ const quickOptions = [...modes, 'where', 'call', 'target-runtime', 'stream-profi
 const doctorOptions = ['app-id', 'task-id', 'runtime-origin', 'assurance'];
 const note = 'Meeting at eight.';
 
-// Only inspect top-level regular filenames and package metadata. Never follow
-// links into other projects or send directory names or source files to setup.
+// Inspect known entry points one level down. Ignore symlinks and never upload files.
 async function detectWorkspace() {
   const entries = await readdir('.', { withFileTypes: true });
   const names = entries.filter(e => e.isFile()).map(e => e.name);
+  const dirs = new Set(entries.filter(e => e.isDirectory()).map(e => e.name));
   const has = pattern => names.some(name => pattern.test(name));
+  async function contains(dir, file) {
+    if (!dirs.has(dir)) return false;
+    return (await lstat(join(dir, file)).catch(() => null))?.isFile();
+  }
+  if (has(/^project\.godot$/i) || dirs.has('Assets') || await contains('ProjectSettings', 'ProjectVersion.txt')) return 'game';
+  if (has(/\.html$|^manifest\.json$|^(vite|next)\.config\./i)) return 'browser';
+  for (const dir of ['www', 'public', 'dist', 'src']) {
+    if (await contains(dir, 'index.html')) return 'browser';
+  }
+  const pkg = names.includes('package.json') && await readJson('package.json').catch(() => undefined);
+  const frontend = ['next', 'vite', 'react-dom', 'vue', 'nuxt', 'svelte', '@angular/core', 'astro'];
+  if (pkg?.browser || frontend.some(dep => Object.hasOwn(pkg?.dependencies ?? {}, dep) ||
+      Object.hasOwn(pkg?.devDependencies ?? {}, dep))) return 'browser';
   if (has(/\.luau?$|^default\.project\.json$/i)) return 'roblox';
   if (has(/\.py$|^(pyproject\.toml|requirements\.txt)$/i)) return 'python';
   if (has(/^(go\.mod|Cargo\.toml)$/i)) return 'http';
-  if (has(/\.html$|^(vite|next)\.config\./i)) return 'browser';
-  if (!names.includes('package.json')) return undefined;
-  const pkg = await readJson('package.json').catch(() => undefined);
-  const frontend = ['next', 'vite', 'react-dom', 'vue', 'nuxt', 'svelte', '@angular/core', 'astro'];
-  return pkg?.browser || frontend.some(dep => Object.hasOwn(pkg?.dependencies ?? {}, dep) ||
-    Object.hasOwn(pkg?.devDependencies ?? {}, dep)) ? 'browser' : 'node';
+  if (pkg) return 'node';
 }
 
 async function askQuickstart(task, where, call, detected) {
@@ -993,7 +1001,7 @@ async function askQuickstart(task, where, call, detected) {
     task ??= (await rl.question('1/3 What task should AI perform? ')).trim();
     if (!task) throw new Error('Describe one task for AI to perform.');
     if (!where) {
-      const web = (call ?? detected) === 'browser';
+      const web = detected === 'game' || (call ?? detected) === 'browser';
       const recommended = detected ? ' (recommended, detected)' : ' (recommended)';
       const answer = (await rl.question('2/3 Where does your program run?\n' +
         '  [1] Server / Backend / Bot / Roblox' + (web ? '' : recommended) + '\n' +
@@ -1030,14 +1038,23 @@ async function quickChoices() {
   let where = location ?? Object.keys(locations).find(key => locations[key] === selected[0]);
   let call = values.call ?? values['target-runtime'] ?? (values.where === 'roblox' ? 'roblox' : undefined);
   const legacy = selected.length === 1 && values.where === undefined && values.call === undefined && values.labels === undefined;
-  const detected = !where && !call ? await detectWorkspace() : undefined;
-  if (!legacy && tty && !values.json && (task === undefined || (!where && !call && !detected))) {
+  const detected = !where ? await detectWorkspace() : undefined;
+  const client = detected === 'game' || detected === 'browser';
+  if (detected === 'game') {
+    console.error('Godot/Unity build detected. Defaulting to --where browser for web exports. ' +
+      'For native builds choose --where public-http only if anyone may call the task. Never ship a Run Key.');
+  }
+  if (!legacy && tty && !values.json && (task === undefined || detected === 'game' || (!where && !call && !detected))) {
     ({ task, where, call } = await askQuickstart(task, where, call, detected));
   }
   if (!legacy && task === undefined) throw new Error('Describe the task with --task "Return one English label."');
-  where ??= (call ?? detected) === 'browser' ? 'browser' : 'server';
+  if (!where && client && call && call !== 'browser') {
+    throw problem('invalid_call', 'A distributed client cannot keep a Run Key.',
+      'Use --where browser for web exports, --where public-http for openly callable native tasks or --where server for a private backend.');
+  }
+  where ??= client || call === 'browser' ? 'browser' : 'server';
   call ??= where === 'browser' ? 'browser' : where === 'public-http' ? (legacy ? 'curl' : 'http') :
-    detected && detected !== 'browser' ? detected : 'node';
+    detected && !client ? detected : 'node';
   const supported = where === 'browser' ? ['browser'] : where === 'server' ? runtimes :
     ['http', 'curl', 'node', 'python', 'roblox', 'browser'];
   if (!supported.includes(call)) {
@@ -2418,7 +2435,11 @@ async function blackoutCheck() {
 async function main() {
   const parsed = parseArgs({ args, options, allowPositionals: true });
   values = parsed.values;
-  if (values.version) return console.log('0.2.7');
+  if (values.version) {
+    const cliVersion = '0.2.9'; // synced by sync-use-plan.mjs
+    const pkg = await readJson(new URL('../package.json', import.meta.url));
+    return console.log(pkg?.name === 'create-4o2' ? pkg.version : cliVersion);
+  }
   if (values['trust-mode'] !== undefined && !['open-horizon', 'classic'].includes(values['trust-mode'])) {
     throw new Error('Use --trust-mode open-horizon or --trust-mode classic.');
   }

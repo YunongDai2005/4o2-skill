@@ -10,7 +10,9 @@ Run this in your project with Node.js 20 or later. The CLI sets up one task and 
 2. **Where does your program run?** Choose `--where server`, `browser` or `public-http`. **Anyone with the task ID can call a public HTTP task.** The CLI never picks this option automatically.
 3. **How will you call it?** Choose `--call node`, `openai`, `python`, `roblox`, `curl` or `http` on a server. Webpages get a two-line `browser` example automatically.
 
-The CLI checks top-level filenames and `package.json` locally. It recognizes Roblox, Python, Go, Rust, Node, frontend frameworks and HTML pages. It uploads no project files. In an unknown directory, `--json` or a non-interactive shell defaults to a server with Node fetch. Pass `--where` and `--call` to override detection.
+Will you hand this build to players? Never ship a Run Key. Godot and Unity projects default to `--where browser` for Web exports. For native games, choose `--where public-http` explicitly if anyone may spend the task's quota. Download a prefilled client at [Register](https://4o2.org/register?platform=public-http). Keep private tasks behind your own backend.
+
+The CLI checks top-level filenames and `package.json` locally. HTML, extension manifests and `index.html` in www, public, dist or src take precedence over Python helpers. It recognizes Roblox, Python, Go, Rust, Node, frontend frameworks and HTML pages. It uploads no project files. In an unknown directory, `--json` or a non-interactive shell defaults to a server with Node fetch. Pass `--where` and `--call` to override detection.
 
 ## Examples
 

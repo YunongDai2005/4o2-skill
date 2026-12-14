@@ -208,7 +208,7 @@ test("CLI 0.2.6 keeps planning offline and only adds outboundPolicy on request",
     assert.equal(result.status, 0, result.stderr);
     return result.stdout.trim();
   }
-  assert.equal(cli("--version"), "0.2.6");
+  assert.match(cli("--version"), /^\d+\.\d+\.\d+$/);
   assert.equal(JSON.parse(read("packages/4o2-cli/package.json")).version, cli("--version"));
   const args = ["plan", "--need", "execute", "--target", "file", "--json"];
   const plan = JSON.parse(cli(...args));
