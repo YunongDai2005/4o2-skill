@@ -26,6 +26,12 @@ For server calls, run the printed command to load `RUN_KEY` in the shell that st
 
 The CLI keeps the management credential and server secret in separate private files under `${XDG_CONFIG_HOME:-~/.config}/4o2/` by default (`0600` on POSIX). Keep these files out of source control, logs, prompts and client builds. Repeating the command in the same project reuses the saved key. Use `--name` for a separate project.
 
+If a named quickstart conflicts after editing the task or labels, use a fresh `--name` and omit `--state` for a separate task. For damaged state, restore the original private management backup and use `--state "/private/path/project.json"`. A public task ID does not grant management access.
+
+`4o2 doctor --json` checks the local project without issuing keys or running inference. For a missing secret, restore the exact file named in `actions` with mode `0600` and run `recheckCommand`. For a revoked key, run the returned `fixCommand` once on the server. Load the replacement before restarting the server.
+
+For a bound website, try `4o2 doctor --runtime-origin https://user.github.io/repo/ --assurance device --json`. Paths on the same Pages host share an origin. For itch.io register the full creator/game URL and check the game frame’s actual `location.origin`. For a Chrome extension use its `chrome-extension://` panel URL. For a double-clicked HTML file use `--runtime-origin null`. A diagnostic never changes the registered origin.
+
 Server and public HTTP setup send one sample call with “Meeting at eight.” and show timing when available. Use `--no-smoke` to skip it. For agents, `--json` suppresses prompts and returns IDs, file references, the snippet and the sample result without printing secrets. `quickstart --service`, `quickstart --web`, `quickstart --public-keyless`, `init --service` and `--target-runtime` still work.
 
 ## Windows PowerShell
@@ -55,9 +61,9 @@ npx --yes create-4o2@latest blackout-check
 npx --yes create-4o2@latest eject
 ```
 
-Run both in your project. Once installed, both commands work offline. `blackout-check [--dir .]` reads local source and config for saved prompts, remote scripts and calls without nearby error handling. Its findings are hints. Test your fallback with the network disabled.
+Run both in your project. Once installed, both commands work offline. `blackout-check [--dir .]` checks saved prompts, remote scripts and calls without nearby error handling. It recognizes literal task IDs in JavaScript and Python OpenAI `model` arguments. Verify computed IDs yourself. A static check cannot confirm that your fallback works. Test with the network disabled.
 
-`eject` reads `4o2.json` and public IDs or this project's private quickstart records. Since 0.2.3, quickstart saves the prompt and labels privately. For an older ID, supply `--task-id ID --task "Original instructions" --labels bug,feature,question` (omit labels for free text). Use `--origin https://app.example` for browser access. An origin check alone cannot protect a provider budget.
+`eject` reads `4o2.json` and public IDs or this project's private quickstart records. Since 0.2.3, quickstart saves the prompt and labels privately. For an older ID, supply `--task-id ID --task "Original instructions" --labels bug,feature,question` (omit labels for free text). Use an exact `--origin https://app.example` for a website or `--origin null` for opaque origins such as local files. Other sandboxed pages can also send `null`. An origin check alone cannot protect a provider budget. Leave server-only exports restricted to the server.
 
 The five MIT-licensed files in `./4o2-escape-hatch` include the prompts and exclude hosted credentials. Protect that directory. Select `--provider groq` (default), `openai`, `openrouter` or `custom`. Use `--out DIR` for another location or `--force` to replace generated files. Both commands support `--json`.
 

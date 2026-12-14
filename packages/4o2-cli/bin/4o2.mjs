@@ -47,7 +47,7 @@ const usage = 'npx --yes create-4o2@latest --task "Return one English label."\n'
   '4o2 quickstart (--service | --web | --public-keyless) [--task TEXT] [--name NAME] [--json] [--no-smoke]\n' +
   '  [--target-runtime roblox|node|python|openai|curl] [--stream-profile strict|progressive_prefix] [--base-url ORIGIN]\n' +
   '4o2 init --service  (alias for quickstart --service)\n' +
-  '4o2 doctor [--app-id ID] [--task-id ID] [--state FILE] [--json]\n' +
+  '4o2 doctor [--app-id ID] [--task-id ID] [--state FILE] [--runtime-origin ORIGIN|null] [--assurance device|passkey] [--json]\n' +
   '4o2 eject [--out ./4o2-escape-hatch] [--task TEXT] [--task-id ID] [--labels a,b,c] [--origin ORIGIN]\n' +
   '  [--provider groq|openai|openrouter|custom] [--state FILE] [--force] [--json]\n' +
   '4o2 blackout-check [--dir .] [--json]  (offline, read-only)\n' +
@@ -80,14 +80,24 @@ async function createFileOnce(path, value, mode) {
   } finally {
     await unlink(temporary);
   }
-  return readJson(path);
+  return mode === 0o600 ? readState(path) : readJson(path);
+}
+
+function damagedState() {
+  return problem('invalid_state', 'The private management file is missing, damaged or incomplete.',
+    'Restore the original private management backup and retry with --state pointing to that file. Keep it out of chat and source control.');
 }
 
 async function readState(path) {
   try {
+    // Reject links and special files before opening them. Browser downloads
+    // imported by legacy setup may still need their POSIX mode tightened.
+    await privateFile(path, command === 'quickstart' || command === 'doctor');
     return await readJson(path);
   } catch (error) {
-    if (error instanceof SyntaxError) throw new Error('The private setup file contains invalid JSON.');
+    if (error.code === 'ENOENT') return undefined;
+    // JSON.parse errors may quote the credential next to the syntax error.
+    if (error instanceof SyntaxError) throw damagedState();
     throw error;
   }
 }
@@ -104,13 +114,25 @@ function itchGame(value) {
 
 function targetKey(platform, address) {
   const input = address.trim();
+  if (platform === 'web' && /^file:/i.test(input)) {
+    throw problem('invalid_website', 'A double-clicked HTML file has no website origin.', values['save-only']
+      ? 'Replace --url with the HTTPS website that will host the page for Passkey saves.'
+      : 'Replace --url and its value with --target file only if any site may use this task. This mode has no Passkey saves.');
+  }
   const local = /^(localhost|127\.0\.0\.1|\[::1\])(?=[:/]|$)/i.test(input);
   const url = new URL(platform === 'native' || input.includes('://') ? input : (local ? 'http://' : 'https://') + input);
+  if (url.username || url.password) {
+    throw problem('invalid_target', 'A project address cannot contain a username or password.',
+      'Use ' + (platform === 'web' ? '--url' : '--callback') + ' with a public address without embedded credentials.');
+  }
   if (platform === 'web') {
-    if (url.protocol === 'chrome-extension:' && !url.port && !url.username && !url.password && /^[a-p]{32}$/u.test(url.hostname)) {
+    if (url.protocol === 'chrome-extension:' && !url.port && /^[a-p]{32}$/u.test(url.hostname)) {
       return 'https://' + url.hostname + '.chromiumapp.org';
     }
-    if (url.origin === 'null') throw new Error('Use a website URL or a valid Chrome extension URL.');
+    if (url.protocol !== 'https:' && !(url.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname))) {
+      throw problem('invalid_website', 'Unknown website origin.',
+        'Use --url with an HTTPS site, localhost URL or chrome-extension:// followed by the 32-letter extension ID (a–p).');
+    }
     return itchGame(url) ?? url.origin;
   }
   if (url.protocol === 'http:') {
@@ -323,12 +345,12 @@ async function discover(input, prior, output, explicitState) {
     if (prior) throw problem('credential_mismatch_or_claimed', 'This app is already registered. Restore its private management file with --state.',
       mismatch(prior.app_id).hint, { app_id: prior.app_id });
     if (!['setup', 'init', 'sync', 'fork'].includes(command)) throw new Error('Run 4o2 sync or supply the private management file with --state.');
-    state = await createFileOnce(path, { version: 1, server, name: input.name.trim(), platform, target,
-      ...(forking && { project_dir: process.cwd(), fork_source_app: outputBeforeSync?.app_id ?? null,
+    state = await createFileOnce(path, { version: 1, server, name: input.name.trim(), platform, target, project_dir: process.cwd(),
+      ...(forking && { fork_source_app: outputBeforeSync?.app_id ?? null,
         fork_target: values.url ? game || values.url : values.callback }),
       owner_token: randomBytes(32).toString('base64url') }, 0o600);
   }
-  if (!validState(state, server)) throw new Error('The private setup file is invalid or belongs to a different server.');
+  if (!validState(state, server)) throw damagedState();
   if (!oldCreator && (legacy || (!prior && !state.app_id)) && state.target && !matchesTarget(state, platform, target)) {
     throw new Error('This private file belongs to a different app target.');
   }
@@ -427,7 +449,7 @@ async function setupApp(ctx, input, task, saveOnly = false) {
   const allow = legacy || !id || values['no-localhost'] ? !values['no-localhost'] : undefined;
   const callback = input.callback?.trim().replace(/^http:\/\/localhost(?=[:/?#]|$)/i, 'http://127.0.0.1');
   const target = input.target === 'file' ? {} : input.callback
-    ? { platform: 'native', redirect_uri: callback } : { url: itchGame(ctx.target) ?? input.url, allow_localhost: allow };
+    ? { platform: 'native', redirect_uri: callback } : { url: itchGame(ctx.target) ?? input.url.split(/[?#]/, 1)[0], allow_localhost: allow };
   const app = await request(ctx, '/v1/dev/setup', 'POST', { name: input.name, ...target,
     ...(saveOnly ? { mode: 'save-only' } : task && { task }), ...(id && { app_id: id }) });
   if (id && app.app_id !== id) throw mismatch(id);
@@ -442,18 +464,41 @@ async function setupApp(ctx, input, task, saveOnly = false) {
   return app;
 }
 
-function runtimeOrigin(value) {
+function runtimeOrigin(value, allowPage = false) {
   if (value === undefined || value === 'null' || /^chrome-extension:\/\/[a-p]{32}$/.test(value)) return value;
+  // Page URLs are a convenience for diagnostics only. Eject --origin
+  // configures access and still requires an exact origin.
+  if (allowPage && typeof value === 'string') {
+    const raw = value.trim();
+    if (!/[?#\\\s\u0000-\u001f\u007f]/u.test(raw)) {
+      const extension = /^(chrome-extension:\/\/[a-p]{32})(?:\/|$)/u.exec(raw);
+      if (extension) return extension[1];
+      if (/^https?:\/\/[^/]/i.test(raw)) {
+        try {
+          const url = new URL(raw);
+          if (!url.username && !url.password) return url.origin;
+        } catch { /* Fall through to the safe diagnostic. */ }
+      }
+    }
+  }
   try {
     const url = new URL(value);
     if (['http:', 'https:'].includes(url.protocol) && [url.origin, url.origin + '/'].includes(value)) return url.origin;
   } catch { /* Report only the expected format, never the supplied URL. */ }
-  throw new Error('Use --runtime-origin with an exact origin without paths or queries, or null for a local file.');
+  throw problem('invalid_runtime_origin', 'Invalid runtime origin.',
+    'Use --runtime-origin with location.origin from the running page, without credentials, queries or fragments. For a local file use --runtime-origin null.');
 }
 
 function checkup(ctx, slot_id) {
   const runtime_origin = values['runtime-origin'] ?? (portableState(ctx.state) ? 'null' : undefined);
   return request(ctx, appRoute(ctx, '/checkup'), 'POST', { slot_id, runtime_origin, assurance: values.assurance });
+}
+
+function checkOptions() {
+  values['runtime-origin'] = runtimeOrigin(values['runtime-origin'], true);
+  if (values.assurance !== undefined && !['device', 'passkey'].includes(values.assurance)) {
+    throw problem('invalid_assurance', 'Unknown browser assurance.', 'Use --assurance device or --assurance passkey.');
+  }
 }
 
 async function checkTasks(ctx, slots, first) {
@@ -703,7 +748,8 @@ async function initManifest(path, manifest, input) {
     } finally { rl.close(); }
   }
   const target = input.target === 'file' ? { target: 'file' } : platform === 'native'
-    ? { platform, redirect_uri: address } : { url: itchGame(targetKey('web', address)) ?? address };
+    ? { platform, redirect_uri: address } : { url: itchGame(targetKey('web', address)) ?? address.split(/[?#]/, 1)[0] };
+  if (target.redirect_uri) targetKey('native', target.redirect_uri);
   return createFileOnce(path, { name, ...target, ...(values['save-only'] ? { requires: ['sync'] } : { task }) }, 0o644);
 }
 
@@ -904,9 +950,15 @@ const publicCode = code => typeof code === 'string' && /^[a-z][a-z0-9_]{0,63}$/.
 const shellQuote = text => "'" + text.replaceAll("'", "'\\''") + "'";
 const runtimes = ['node', 'openai', 'python', 'roblox', 'curl', 'http'];
 const locations = { server: 'service', browser: 'web', 'public-http': 'public-keyless' };
+// Accept the HTTP names for private and browser clients. Anonymous HTTP
+// still needs the explicit --public-keyless or --where public-http opt-in.
+const whereAliases = new Map([
+  ['backend', 'server'], ['service', 'server'], ['bot', 'server'], ['cli', 'server'], ['roblox', 'server'],
+  ['web', 'browser'], ['html', 'browser'], ['client', 'browser'],
+]);
 const modes = Object.values(locations);
 const quickOptions = [...modes, 'where', 'call', 'target-runtime', 'stream-profile', 'no-smoke', 'name', 'task', 'labels'];
-const doctorOptions = ['app-id', 'task-id'];
+const doctorOptions = ['app-id', 'task-id', 'runtime-origin', 'assurance'];
 const note = 'Meeting at eight.';
 
 // Only inspect top-level regular filenames and package metadata. Never follow
@@ -956,16 +1008,18 @@ async function askQuickstart(task, where, call, detected) {
 
 async function quickChoices() {
   const selected = modes.filter(m => values[m]);
-  if (selected.length > 1 || (values.where !== undefined && !Object.hasOwn(locations, values.where)) ||
-      (selected.length && values.where && locations[values.where] !== selected[0])) {
-    throw new Error('Choose one place with --where server, browser or public-http.');
+  const location = whereAliases.get(values.where) ?? values.where;
+  if (selected.length > 1 || (location !== undefined && !Object.hasOwn(locations, location)) ||
+      (selected.length && location && locations[location] !== selected[0])) {
+    throw problem('invalid_where', 'Choose one runtime.',
+      'Use --where server for a backend or --where browser for a page. Choose --where public-http only if anyone may call the task.');
   }
   if (values.call !== undefined && values['target-runtime'] !== undefined && values.call !== values['target-runtime']) {
     throw new Error('Choose one way to call the task.');
   }
   let task = values.task ?? (values.labels !== undefined ? 'Classify the input.' : undefined);
-  let where = values.where ?? Object.keys(locations).find(key => locations[key] === selected[0]);
-  let call = values.call ?? values['target-runtime'];
+  let where = location ?? Object.keys(locations).find(key => locations[key] === selected[0]);
+  let call = values.call ?? values['target-runtime'] ?? (values.where === 'roblox' ? 'roblox' : undefined);
   const legacy = selected.length === 1 && values.where === undefined && values.call === undefined && values.labels === undefined;
   const detected = !where && !call ? await detectWorkspace() : undefined;
   if (!legacy && tty && !values.json && (task === undefined || (!where && !call && !detected))) {
@@ -978,21 +1032,30 @@ async function quickChoices() {
   const supported = where === 'browser' ? ['browser'] : where === 'server' ? runtimes :
     ['http', 'curl', 'node', 'python', 'roblox', 'browser'];
   if (!supported.includes(call)) {
-    throw new Error('Use --call browser for a webpage, or choose a server for the OpenAI SDK.');
+    throw problem('invalid_call', 'This call is unavailable for the selected runtime.',
+      'Choose --call ' + supported.join(' or --call ') + ' for --where ' + where + '.');
   }
   return { task, where, mode: locations[where], runtime: call, legacy };
 }
 
 function remedy(code, ctx) {
   switch (code) {
-    case 'setup_conflict': return 'Use the original instructions and labels or choose a new --name. Rerunning setup does not edit a task.';
+    case 'setup_conflict': return 'The saved task is unchanged. For a separate task, rerun ' +
+      (values.state ? 'without --state and ' : '') + 'with a new --name.';
     case 'invalid_stream_profile': return 'Use --stream-profile strict for JSON, schema and vision tasks.';
-    case 'label_mismatch': return 'The reply was not one of the allowed labels. Ask for exactly one label without explanation.';
-    case 'invalid_slot_prompt': case 'invalid_task_contract': case 'pass_through_task_rejected':
+    case 'label_mismatch': return 'Ask for one of the allowed labels in its exact case without explanation.';
+    case 'invalid_output': return ctx.state.allowed_labels
+      ? 'Require one of the allowed labels in its exact case, with no extra text. Ambiguous capitalization cannot select a label.'
+      : 'Check the expected output format in the task instructions.';
+    case 'invalid_slot_prompt': return taskHelp;
+    case 'invalid_task_contract': case 'pass_through_task_rejected':
       return 'Describe one bounded task, for example --task "Summarize one note."';
     case 'run_key_required': case 'slot_denied': case 'policy_changed':
       return 'Check the task revision and issue a single-task key for the current version.';
     case 'key_not_saved': return 'Restore the local secret or review and revoke the undelivered key before retrying.';
+    case 'run_key_browser_forbidden': return 'Keep the Run Key on the server. Run the task from your backend without a browser origin.';
+    case 'bound_target_required': return 'Use a URL-bound project for Passkey saves. Keep the portable task for existing files.';
+    case 'run_keys_disabled': return 'Run Keys are disabled on this server. Check with its operator before issuing another key.';
     case 'no_eligible_pool': case 'supply_unavailable': case 'platform_unavailable':
       return 'Use a local fallback. Check pool availability and the task supply scope before retrying.';
     case 'revision_quarantined': case 'app_quarantined':
@@ -1033,16 +1096,41 @@ function doctorCommand(ctx) {
   return cliCommand() + ' doctor --app-id ' + ctx.appId + ' --task-id ' + ctx.taskId + stateOptions(ctx.path);
 }
 
-async function privateFile(path) {
+async function privateFile(path, checkMode = true) {
   const info = await lstat(path);
-  if (!info.isFile() || (process.platform !== 'win32' && (info.mode & 0o077))) {
-    throw new Error('Use a private regular file with permissions 0600.');
+  if (!info.isFile() || (checkMode && process.platform !== 'win32' && (info.mode & 0o077))) {
+    throw problem('unsafe_file', 'This credential file is not private.',
+      'Use a private regular file with permissions 0600. Do not follow a symlink.');
   }
+}
+
+// Before the first reply both IDs are absent. After a successful setup they
+// form one binding. A partial record must never look like a fresh registration.
+function validQuickState(state) {
+  if (!validState(state, state?.server) || typeof state.server !== 'string' ||
+      (state.task !== undefined && (typeof state.task !== 'string' || !state.task.trim() || state.task.length > 4096)) ||
+      (state.quickstart !== undefined && !modes.includes(state.quickstart))) return false;
+  try {
+    if (serverOrigin(state.server) !== state.server) return false;
+    if (state.allowed_labels !== undefined) {
+      if (!Array.isArray(state.allowed_labels)) return false;
+      parseLabels(state.allowed_labels);
+    }
+  } catch { return false; }
+  if (state.app_id === undefined && state.slot_id === undefined) {
+    return state.run_keys === undefined && state.task === undefined && state.allowed_labels === undefined && state.revision === undefined;
+  }
+  if (!validId(state.app_id) || !validId(state.slot_id)) return false;
+  const keys = state.run_keys;
+  return keys === undefined || (record(keys) && Object.entries(keys).every(([appId, entries]) =>
+    validId(appId) && record(entries) && Object.entries(entries).every(([kid, ref]) =>
+      /^[0-9a-f]{32}$/.test(kid) && record(ref) && validId(ref.taskId))));
 }
 
 async function quickContext(mode, name, unnamedTask, labels) {
   const explicit = values.state && resolve(values.state);
   const existing = explicit && await readState(explicit);
+  if (existing !== undefined && !validQuickState(existing)) throw damagedState();
   const address = values['base-url'] || values.server || process.env.O4O2_SERVER || existing?.server;
   const server = serverOrigin((address || 'https://4o2.org').replace(/\/v1\/?$/, ''));
   // Distinct instructions can share their opening words. Keep their private
@@ -1053,12 +1141,15 @@ async function quickContext(mode, name, unnamedTask, labels) {
   if ([resolve('4o2.json'), resolve('4o2.public.json'), resolve('4o2.file.public.json')].includes(path)) {
     throw new Error('Keep private state separate from project files.');
   }
-  const state = existing || await createFileOnce(path, { version: 1, server, project_dir: process.cwd(), name,
-    quickstart: mode, owner_token: randomBytes(32).toString('base64url') }, 0o600);
-  await privateFile(path);
-  if (!validState(state, server) || (state.quickstart && state.quickstart !== mode) ||
-      (state.app_id && !validId(state.app_id)) || (state.slot_id && !validId(state.slot_id))) {
-    throw new Error('Use a matching private management file for this mode and server.');
+  let state = explicit ? existing : await readState(path);
+  if (state === undefined) {
+    state = await createFileOnce(path, { version: 1, server, project_dir: process.cwd(), name,
+      quickstart: mode, owner_token: randomBytes(32).toString('base64url') }, 0o600);
+  }
+  if (!validQuickState(state)) throw damagedState();
+  if (state.server !== server || (state.quickstart && state.quickstart !== mode)) {
+    throw problem('state_mismatch', 'The private file belongs to a different runtime or server.',
+      'Pass the original private file for this runtime and server with --state.');
   }
   credential = state.owner_token;
   return { server, state, path, appId: state.app_id, taskId: state.slot_id };
@@ -1077,28 +1168,43 @@ async function doctorContext() {
   })).filter(file => file.endsWith('.json')).map(file => join(configDir, file));
   const matches = [];
   for (const path of paths) {
-    const state = await readState(path).catch(() => undefined);
-    if (!state || !validState(state, server || state.server) || !validId(state.app_id) ||
+    const state = values.state ? await readState(path) : await readState(path).catch(() => undefined);
+    if (!validQuickState(state) || !validId(state.app_id)) {
+      if (values.state) throw damagedState();
+      continue;
+    }
+    if ((server && state.server !== server) ||
         (appId && appId !== state.app_id) || (!values.state && !appId && (taskId ? taskId !== state.slot_id :
-          state.project_dir !== process.cwd() || !state.quickstart))) continue;
-    matches.push({ path, state, appId: state.app_id, taskId: taskId || state.slot_id, server: serverOrigin(state.server) });
+          state.project_dir !== process.cwd()))) continue;
+    matches.push({ path, state, appId: state.app_id, taskId: taskId || state.slot_id, server: state.server });
+  }
+  if (!matches.length) {
+    throw problem('state_not_found', 'No matching local project was found.',
+      'Restore the matching private management backup and run doctor --state with its file path.');
   }
   if (matches.length !== 1 || !validId(matches[0].taskId)) {
-    throw new Error('Select one local project with --app-id and --task-id or provide its private --state file.');
+    throw problem('choose_project', 'More than one local project matches.',
+      'Run doctor --state with the private management file for the intended project.');
   }
   const ctx = matches[0];
-  await privateFile(ctx.path);
   credential = ctx.state.owner_token;
   return ctx;
 }
 
 async function doctor() {
+  checkOptions();
   const ctx = await doctorContext();
   const { appId, taskId, state } = ctx;
-  const assurance = { service: 'service_run_key', 'public-keyless': 'public_keyless', web: 'device' }[state.quickstart];
-  const [check, immune] = await Promise.all([
-    request(ctx, appRoute(ctx, '/checkup'), 'POST', { slot_id: taskId, assurance }),
-    request(ctx, appRoute(ctx, '/immune')),
+  const localService = state.quickstart === 'service' && taskId === state.slot_id;
+  const runtime_origin = values['runtime-origin'] ?? (portableState(state) ? 'null' : undefined);
+  const assurance = values.assurance ?? { service: 'service_run_key', 'public-keyless': 'public_keyless', web: 'device' }[state.quickstart];
+  // A project-wide count includes other deployments. Check this machine's
+  // key against the owner's metadata, without sending it or running inference.
+  // URL-bound and file registrations have no /immune endpoint.
+  const [listing, check, immune] = await Promise.all([
+    localService ? request(ctx, appRoute(ctx, '/run-keys')) : null,
+    request(ctx, appRoute(ctx, '/checkup'), 'POST', { slot_id: taskId, assurance, runtime_origin }),
+    state.quickstart ? request(ctx, appRoute(ctx, '/immune')) : {},
   ]);
   const access = check.access || {};
   const task = immune.tasks?.find(t => t.taskId === taskId);
@@ -1110,65 +1216,113 @@ async function doctor() {
   const blockers = new Set((check.blockers ?? []).map(publicCode));
   if (hold?.active) blockers.add('app_quarantined');
   if (quarantines.some(q => q.taskId === taskId && q.version === revision)) blockers.add('revision_quarantined');
+  let missing;
+  if (listing && access.matchingRunKeys > 0) {
+    const local = await savedServiceKey(ctx, listing.keys, revision, access.supplyScope);
+    if (local.missing) {
+      missing = keyRecovery(ctx, local.missing);
+      blockers.add('key_not_saved');
+    } else if (!local.kid) blockers.add('run_key_required');
+  }
   const ready = check.ready === true && !blockers.size;
-  const repair = blockers.has('run_key_required') && state.quickstart === 'service' && taskId === state.slot_id;
-  const fixCommand = repair
-    ? cliCommand() + ' quickstart --service' + stateOptions(ctx.path) + ' --no-smoke'
-    : doctorCommand(ctx);
-  const result = { ok: ready, ready, appId, taskId, revision, accessMode: access.accessMode ?? immune.accessMode,
+  const repair = localService && blockers.has('run_key_required') && !blockers.has('run_key_browser_forbidden') &&
+    !blockers.has('run_keys_disabled') && !blockers.has('access_mode_denied');
+  // This value goes into a copyable shell command. Never interpolate a
+  // server's raw error message, callback, path or query.
+  const denied = blockers.has('origin_denied');
+  const expected = check.expectedOrigin;
+  const recheck = denied ? expected : runtime_origin;
+  const safeOrigin = typeof recheck === 'string' &&
+    /^(?:null|https?:\/\/(?:[a-z0-9.-]+|\[::1\])(?::\d+)?|chrome-extension:\/\/[a-p]{32})$/i.test(recheck);
+  const browserOptions = state.quickstart === 'service' ? '' :
+    (safeOrigin ? ' --runtime-origin ' + recheck : '') + (values.assurance ? ' --assurance ' + values.assurance : '');
+  const recheckCommand = doctorCommand(ctx) + browserOptions;
+  const fixCommand = repair ? cliCommand() + ' quickstart --service' + stateOptions(ctx.path) + ' --no-smoke'
+    : missing ? undefined : recheckCommand;
+  const actions = [...blockers].map(code => {
+    if (code === 'origin_denied' && expected === 'https://html-classic.itch.zone') {
+      return 'Open the uploaded game on itch.io. Replace the sample --runtime-origin in the recheck with location.origin from inside the game frame.';
+    }
+    if (code === 'origin_denied') return safeOrigin
+      ? 'Open the app at ' + expected + ' and recheck from that origin. The registration is unchanged.'
+      : 'Use the registered app and its actual page origin.';
+    if (code === 'key_not_saved' && missing) return missing;
+    if (code === 'run_key_required' && repair) return 'Run the repair command to save a key for this task on this machine.';
+    return remedy(code, ctx);
+  });
+  const result = { ok: ready, ready, appId, taskId, revision, accessMode: access.accessMode ?? immune.accessMode ?? 'legacy',
     policyMode: access.policyMode ?? immune.policyMode, streamProfile: task?.streamProfile ?? check.streamProfile ?? 'strict',
+    runtimeOrigin: runtime_origin, assurance,
     supplyScope: access.supplyScope, eligiblePools: check.routing?.eligible_pool_count,
     activeRunKeys: access.activeRunKeys, matchingRunKeys: access.matchingRunKeys, quarantines,
     appHold: hold?.active ? { actor: hold.actor, reason: publicCode(hold.reason) } : null,
-    blockers: [...blockers], actions: [...blockers].map(code => remedy(code, ctx)), fixCommand };
+    blockers: [...blockers], actions, fixCommand, ...(missing && { recheckCommand }) };
   if (values.json) return printJson(result);
   console.log(redact([
-    (ready ? 'Ready' : 'Blocked') + ' · ' + result.accessMode + ' · ' + result.policyMode + ' · ' + result.streamProfile,
-    'Task ' + taskId + ' revision ' + revision,
-    'Run Keys ' + result.activeRunKeys + ' active, ' + result.matchingRunKeys + ' matching',
-    'Supply ' + result.supplyScope + ' · ' + result.eligiblePools + ' eligible pools',
+    [ready ? 'Ready' : 'Blocked', result.accessMode, result.policyMode, result.streamProfile].filter(Boolean).join(' · '),
+    'Task ' + taskId + (revision ? ' revision ' + revision : ''),
+    runtime_origin && 'Runtime origin ' + runtime_origin,
+    result.activeRunKeys !== undefined && 'Run Keys ' + result.activeRunKeys + ' active, ' + result.matchingRunKeys + ' matching across deployments',
+    (result.supplyScope ? 'Supply ' + result.supplyScope + ' · ' : '') + result.eligiblePools + ' eligible pools',
     'Quarantines ' + (quarantines.map(q => q.taskId + ' v' + q.version + ' ' + q.reason).join(', ') || 'none'),
     'Blockers ' + (result.blockers.join(', ') || 'none'), ...result.actions,
-    (repair ? 'Repair with ' : 'Recheck with ') + fixCommand,
-  ].join('\n')));
+    repair ? 'Repair with ' + fixCommand : (missing ? 'After restoring, recheck with ' : 'Recheck with ') + recheckCommand,
+  ].filter(Boolean).join('\n')));
 }
 
 const keyPattern = /^4o2_run_([0-9a-f]{32})\.[0-9a-f]{64}$/;
 
+function keyRecovery(ctx, kid) {
+  return 'Restore the original Run Key file from a private backup to ' +
+    join(dirname(ctx.path), 'run-keys', ctx.appId, kid) + ' with permissions 0600. No replacement was issued.';
+}
+
+async function savedServiceKey(ctx, listing, revision, scope, maxTier) {
+  const { appId, taskId, state } = ctx;
+  const keys = state.run_keys?.[appId] ?? {};
+  let missing;
+  for (const key of listing) {
+    if (key.status !== 'active' || key.allowedTasks?.length !== 1 || key.allowedTasks[0] !== taskId ||
+        key.supplyScope !== scope || (maxTier && key.maxTier !== maxTier) ||
+        (revision !== undefined && key.taskVersions?.[taskId] !== revision) ||
+        !/^[0-9a-f]{32}$/.test(key.kid)) continue;
+    const quick = key.label?.startsWith('quickstart-');
+    const pending = state.pending_mint === 'quickstart' ? quick : state.pending_mint && key.label === state.pending_mint;
+    // A partial backup can lose the index while the private file survives.
+    // Only reconcile a quickstart-issued key or a previously recorded key.
+    if (!keys[key.kid] && !pending && !quick) continue;
+    // Derive the path from validated IDs. Never open an arbitrary filename
+    // supplied by a private backup or the key listing.
+    const path = join(dirname(ctx.path), 'run-keys', appId, key.kid);
+    try {
+      await privateFile(path);
+      const secret = (await readFile(path, 'utf8')).trim();
+      if (keyPattern.exec(secret)?.[1] === key.kid) return { kid: key.kid, secret };
+    } catch (error) {
+      if (error.code !== 'ENOENT') throw error;
+    }
+    missing ??= key.kid;
+  }
+  return { missing };
+}
+
 // The private management file contains only key references. The separate 0600
 // secret can be imported into a host without granting app administration.
-async function serviceSecret(ctx, app, issued) {
+async function serviceSecret(ctx, app, issued, confirmed) {
   const { appId, taskId, state } = ctx;
   const root = join(dirname(ctx.path), 'run-keys', appId);
   const route = appRoute(ctx, '/run-keys');
   const scope = app.supplyScope ?? 'shared_cyclic_only';
   const maxTier = app.tier === 't2-core' ? 't2' : 't1';
-  const missing = () => problem('key_not_saved', 'A Run Key may already exist for this task.',
-    remedy('key_not_saved', ctx), { appId, taskId, fixCommand: doctorCommand(ctx) });
+  const missing = id => problem('key_not_saved', 'A Run Key may already exist for this task.',
+    id ? keyRecovery(ctx, id) : remedy('key_not_saved', ctx), { appId, taskId, recheckCommand: doctorCommand(ctx) });
   let kid, secret;
   const keys = state.run_keys?.[appId] ?? {};
   if (!issued && (app.status === 'ready' || state.pending_mint || Object.keys(keys).length)) {
     const listing = await request(ctx, route);
-    const live = listing.keys.filter(k => k.status === 'active' && k.allowedTasks?.length === 1 &&
-      k.allowedTasks[0] === taskId && k.supplyScope === scope && k.maxTier === maxTier &&
-      (app.revision === undefined || k.taskVersions?.[taskId] === app.revision));
-    for (const key of live) {
-      const pending = state.pending_mint === 'quickstart' ? key.label?.startsWith('quickstart-') : key.label === state.pending_mint;
-      if (!/^[0-9a-f]{32}$/.test(key.kid) || (!keys[key.kid] && !pending)) continue;
-      const path = join(root, key.kid);
-      try {
-        await privateFile(path);
-        const saved = (await readFile(path, 'utf8')).trim();
-        if (keyPattern.exec(saved)?.[1] === key.kid) {
-          kid = key.kid;
-          secret = saved;
-          break;
-        }
-      } catch (error) {
-        if (error.code !== 'ENOENT') throw error;
-      }
-    }
-    if (!kid && live.some(k => keys[k.kid] || k.label === state.pending_mint || k.label?.startsWith('quickstart-'))) throw missing();
+    const local = await savedServiceKey(ctx, listing.keys, app.revision, scope, maxTier);
+    if (local.missing) throw missing(local.missing);
+    ({ kid, secret } = local);
   }
   if (!kid) {
     await mkdir(root, { recursive: true, mode: 0o700 });
@@ -1188,7 +1342,7 @@ async function serviceSecret(ctx, app, issued) {
     } catch { throw missing(); }
   }
   const secretLocation = join(root, kid);
-  await saveState(ctx, { pending_mint: undefined, run_keys: { ...state.run_keys, [appId]: {
+  await saveState(ctx, { ...confirmed, pending_mint: undefined, run_keys: { ...state.run_keys, [appId]: {
     ...keys, [kid]: { taskId, revision: app.revision, supplyScope: scope, maxTier, secretLocation },
   } } });
   return { kid, secret, secretLocation };
@@ -1198,21 +1352,32 @@ function parseLabels(value) {
   if (value === undefined) return;
   const items = typeof value === 'string' ? value.split(',') : value;
   const labels = Array.isArray(items) ? items.map(label => typeof label === 'string' ? label.trim() : '') : [];
-  if (!labels.length || labels.length > 32 || labels.some(label => !label || /[\r\n\v\f\u0085\u2028\u2029]/u.test(label)) ||
-      new Set(labels).size !== labels.length) {
-    throw new Error('Use --labels with 1–32 unique, non-empty single-line labels separated by commas.');
+  const invalid = hint => problem('invalid_labels', 'Invalid --labels list.', hint);
+  if (!labels.length || labels.length > 32) throw invalid('Use --labels with 1–32 choices separated by commas.');
+  for (const [i, label] of labels.entries()) {
+    if (!label || !label.isWellFormed() || /[\r\n\v\f\u0085\u2028\u2029]/u.test(label)) {
+      throw invalid('Replace label ' + (i + 1) + ' with a non-empty single line.');
+    }
+    const previous = labels.indexOf(label);
+    if (previous !== i) throw invalid('Remove duplicate label ' + (i + 1) + '. It matches label ' + (previous + 1) + ' after trimming.');
   }
   const sizes = labels.map(label => Buffer.byteLength(label));
   if (sizes.some(size => size > 64) || sizes.reduce((sum, size) => sum + size, 0) > 1024) {
-    throw new Error('Use at most 64 UTF-8 bytes per label and 1024 bytes in total with --labels.');
+    throw invalid('Use at most 64 UTF-8 bytes per label and 1024 bytes in total with --labels.');
   }
   return labels;
 }
 
 const labelInstruction = labels => '\nReturn exactly one label from ' + JSON.stringify(labels) + ' and nothing else.';
+const taskHelp = 'Use --task with one bounded instruction, e.g. --task "Summarize one note." ' +
+  'Shared tasks need 4 non-whitespace characters if they contain CJK text, 8 otherwise. Maximum 4096 characters.';
 
 function labelTask(instruction, labels) {
-  if (!labels || !instruction.trim()) return instruction;
+  if (!labels) return instruction;
+  // Let the server screen short prompts as submitted, before adding the
+  // compatibility suffix for servers that do not yet accept labels.
+  const minimum = /[\p{Unified_Ideograph}\u3040-\u30ff\uf900-\ufaff\uac00-\ud7af]/u.test(instruction) ? 4 : 8;
+  if ([...instruction.replace(/\s/gu, '')].length < minimum) return instruction;
   const listed = labels.every(label => {
     const literal = label.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&');
     return new RegExp('(?:^|[^\\p{L}\\p{N}_])' + literal + '(?=$|[^\\p{L}\\p{N}_])', 'u').test(instruction);
@@ -1393,7 +1558,8 @@ async function quickstart() {
   if (streamProfile !== undefined && !['strict', 'progressive_prefix'].includes(streamProfile)) throw new Error('Invalid --stream-profile.');
   if (requestedLabels && streamProfile) streamProfile = 'strict';
   const name = (values.name ?? (legacy ? basename(process.cwd()) || 'My App' : taskName(task))).trim().slice(0, 128);
-  if (!name || (task !== undefined && (!task.trim() || task.length > 4096))) throw new Error('Use a nonempty name and a task up to 4096 characters.');
+  if (!name) throw problem('invalid_name', 'Empty project name.', 'Use --name with a non-empty project name.');
+  if (task !== undefined && (!task.trim() || task.length > 4096)) throw problem('invalid_slot_prompt', 'Invalid task.', taskHelp);
   const ctx = await quickContext(mode, name, !legacy && values.name === undefined ? task : undefined, requestedLabels);
   const accessMode = service ? 'service_only' : 'public_task';
   const first = !legacy && !ctx.appId && !ctx.state.pending_mint;
@@ -1458,10 +1624,13 @@ async function quickstart() {
   const labels = ctx.clientLabelsOnly ? requestedLabels : parseLabels(app.labels ?? undefined);
   // Keep the confirmed prompt in the private project record for offline export.
   // Key repair can resume a task without resending its instructions.
-  await saveState(ctx, { app_id: ctx.appId, slot_id: taskId, quickstart: mode, revision: app.revision,
+  const confirmed = { app_id: ctx.appId, slot_id: taskId, quickstart: mode, revision: app.revision,
     task: task?.trim() ?? ctx.state.task ?? (ctx.state.app_id ? undefined : defaultTask),
-    allowed_labels: ctx.clientLabelsOnly ? undefined : labels });
-  const key = service ? await serviceSecret(ctx, app, first) : undefined;
+    allowed_labels: ctx.clientLabelsOnly ? undefined : labels };
+  // Record a new binding immediately. On resume, commit refreshed metadata
+  // only after locating the existing secret or safely saving its replacement.
+  if (!service || !ctx.state.app_id) await saveState(ctx, confirmed);
+  const key = service ? await serviceSecret(ctx, app, first, confirmed) : undefined;
   const verification = mode === 'web' || values['no-smoke']
     ? { skipped: true, reason: mode === 'web' ? 'verify_in_browser' : 'no_smoke' } : await smoke(ctx, key?.secret, labels);
   const ok = verification.ok !== false;
@@ -1527,9 +1696,9 @@ function projectTasks(manifest, ids) {
 }
 
 async function exportTasks() {
-  const manifest = await readState('4o2.json') ?? {};
+  const manifest = await readJson('4o2.json') ?? {};
   const portable = manifest.target === 'file';
-  const ids = await readState(portable ? '4o2.file.public.json' : '4o2.public.json') ?? {};
+  const ids = await readJson(portable ? '4o2.file.public.json' : '4o2.public.json') ?? {};
   const selected = values['task-id'];
   const candidates = new Map();
   const secrets = [];
@@ -1603,7 +1772,10 @@ async function exportTasks() {
     if (allowPublicBrowser) {
       const allowed = origin ?? (spec.quickstart === 'public-keyless' ? '*' : defaultWebUrl);
       try { origins.add(allowed === '*' ? '*' : runtimeOrigin(allowed)); }
-      catch { throw new Error('Use --origin with an exact browser origin without paths or queries.'); }
+      catch {
+        throw problem('invalid_origin', 'Invalid --origin for eject.',
+          'Use --origin with an exact browser origin without paths or queries, for example --origin https://user.github.io.');
+      }
     }
     if (values.labels !== undefined && values.task === undefined && spec.allowed_labels) {
       const previous = labelInstruction(spec.allowed_labels);
@@ -1876,9 +2048,17 @@ async function eject() {
 }
 
 // A static hint, never a claim that an arbitrary application's fallback runs.
-function fallbackNear(source, index) {
+function fallbackNear(source, index, python) {
   const before = source.slice(Math.max(0, index - 2048), index);
   const after = source.slice(index, index + 2048);
+  if (python) {
+    // Match a surrounding try/except, not an earlier, finished statement.
+    const lines = before.split('\n');
+    const indent = lines.pop().match(/^\s*/)[0].length;
+    const start = lines.reverse().find(line => line.trim() && line.search(/\S/) < indent);
+    const end = after.split('\n').slice(1).find(line => line.trim() && line.search(/\S/) < indent);
+    return /^\s*try\s*:/.test(start ?? '') && /^\s*except\b/.test(end ?? '');
+  }
   const block = before.split(/\bcatch\b/).at(-1);
   if (/\btry\s*\{/.test(block) && /\}\s*catch\b/.test(after)) return true;
   return /\.catch\s*\(|\b(?:fallback|onerror)\b/i.test(after.split(';', 1)[0]);
@@ -1888,7 +2068,7 @@ async function blackoutCheck() {
   const root = resolve(values.dir ?? '.');
   const warnings = [], unprotected = [], manifests = [], escapeHatches = [];
   const referenced = new Set(), saved = new Set();
-  let filesScanned = 0, calls = 0, bytes = 0, skipped = false, unbound = 0;
+  let filesScanned = 0, calls = 0, bytes = 0, skipped = false;
   async function scan(folder) {
     const entries = await readdir(join(root, folder), { withFileTypes: true });
     const config = {};
@@ -1899,7 +2079,7 @@ async function blackoutCheck() {
         if (!['node_modules', 'vendor', 'coverage'].includes(name)) await scan(file);
         continue;
       }
-      if (!entry.isFile() || !/\.(?:html?|[cm]?[jt]sx?|vue|svelte|jsonc?)$/i.test(name) ||
+      if (!entry.isFile() || !/\.(?:html?|[cm]?[jt]sx?|py|vue|svelte|jsonc?)$/i.test(name) ||
           /^(?:quickstart-.*|package-lock)\.json$/.test(name)) continue;
       const { size } = await lstat(path);
       if (size > 1024 * 1024 || bytes + size > 16 * 1024 * 1024) { skipped = true; continue; }
@@ -1923,13 +2103,23 @@ async function blackoutCheck() {
         warnings.push(file + ' loads a script from 4o2.org. Serve a local copy for a blackout.');
       }
       if (/\.jsonc?$/.test(name)) continue;
-      const sites = source.matchAll(/\bfetch\s*\(|\baxios\.(?:get|post)\s*\(|\.(?:run|stream|chat\.completions\.create)\s*\(/g);
+      const python = /\.py$/i.test(name);
+      const sites = source.matchAll(python
+        ? /\burlopen\s*\(|\brequests\.(?:get|post)\s*\(|\.chat\.completions\.create\s*\(/g
+        : /\bfetch\s*\(|\baxios\.(?:get|post)\s*\(|\.(?:run|stream|chat\.completions\.create)\s*\(/g);
       for (const site of sites) {
         const start = site.index + site[0].length;
         const host = /^\s*["'`]https?:\/\/([\w.-]+)/i.exec(source.slice(start, start + 256))?.[1];
         if (host && !/(^|\.)4o2\.org$/i.test(host)) continue;
+        // OpenAI clients put the public task ID in model, not taskId. Limit
+        // the search to this call so a second client cannot supply the ID.
+        if (hosted && site[0].startsWith('.chat.completions.create')) {
+          const args = source.slice(start, start + 2048).split(')', 1)[0];
+          const model = /\bmodel["']?\s*[:=]\s*["'`]([\w.-]{1,128})["'`]/.exec(args)?.[1];
+          if (validId(model)) referenced.add(model);
+        }
         calls++;
-        if (!fallbackNear(source, site.index) && unprotected.at(-1) !== file) unprotected.push(file);
+        if (!fallbackNear(source, site.index, python) && unprotected.at(-1) !== file) unprotected.push(file);
       }
     }
     const manifest = config['4o2.json'];
@@ -1939,11 +2129,9 @@ async function blackoutCheck() {
       try {
         const entries = projectTasks(manifest, ids ?? {});
         if (entries.every(({ spec }) => hasPrompt(spec))) manifests.push(file);
-        for (const { id, spec } of entries) {
+        for (const { alias, id, spec } of entries) {
           if (id) referenced.add(id);
-          if (!hasPrompt(spec)) continue;
-          if (id) saved.add(id);
-          else unbound++;
+          if (hasPrompt(spec)) saved.add(id ?? alias);
         }
       } catch { warnings.push('Check the tasks in ' + file); }
     }
@@ -1951,9 +2139,9 @@ async function blackoutCheck() {
   await scan('');
   if (skipped) warnings.push('Scan incomplete. Some files exceeded the 1 MiB file or 16 MiB project limit.');
   if (unprotected.length) warnings.push('No nearby try/catch or fallback for possible 4o2.org calls in ' + unprotected.join(', '));
-  const missing = [...referenced].filter(id => !saved.has(id)).length > unbound;
+  const missing = [...referenced].some(id => !saved.has(id));
   if (!manifests.length || missing) warnings.push((missing ? 'A taskId alone cannot restore the prompt. ' : '') +
-    'Save the prompt in 4o2.json or export tasks.json.');
+    'Save each taskId with its prompt in 4o2.json or export matching tasks.json.');
   const ejectCommand = escapeHatches.length ? undefined : 'npx --yes create-4o2@latest eject';
   const hasFallback = calls ? !unprotected.length : null;
   const result = { ok: true, ready: !warnings.length && !ejectCommand, filesScanned, calls, hasFallback,
@@ -1993,7 +2181,7 @@ async function main() {
       (launcher && tty && !values.json && !values.help))) command = 'quickstart';
   if (command === 'init' && values.service) command = 'quickstart';
   if (command !== 'quickstart' && command !== 'doctor' &&
-      [...modes, ...doctorOptions, 'where', 'call', 'target-runtime', 'stream-profile', 'base-url', 'no-smoke', 'labels', 'shell'].some(k => values[k] !== undefined)) {
+      [...modes, 'app-id', 'task-id', 'where', 'call', 'target-runtime', 'stream-profile', 'base-url', 'no-smoke', 'labels', 'shell'].some(k => values[k] !== undefined)) {
     throw new Error('Use these options with 4o2 quickstart or 4o2 doctor.');
   }
   if (values['save-only'] && (command !== 'init' || values.fork || values.target || values.task !== undefined)) {
@@ -2030,10 +2218,7 @@ async function main() {
     return plan();
   }
   if (command.startsWith('preview')) return preview(parsed.positionals);
-  values['runtime-origin'] = runtimeOrigin(values['runtime-origin']);
-  if (values.assurance !== undefined && !['device', 'passkey'].includes(values.assurance)) {
-    throw new Error('Use --assurance device or --assurance passkey.');
-  }
+  checkOptions();
   if (parsed.positionals.length > (['ship', 'test', 'retire', 'restore'].includes(command) ? 1 : 0)) throw new Error('Unexpected command or argument. Use --help.');
   const configPath = resolve(values.config || '4o2.json');
   if (process.argv.length === 2 && basename(process.argv[1]) !== 'setup.mjs' && tty &&
@@ -2121,6 +2306,8 @@ function printJson(value) {
 }
 
 await main().catch(error => {
+  if (error instanceof SyntaxError) error = problem('invalid_json', 'A project file contains invalid JSON.',
+    'Restore a valid JSON copy of the project configuration before retrying.');
   const message = redact(error.message);
   if (command === 'setup' && !values?.json) console.error(message + (error.hint ? '\n' + error.hint : ''));
   if (command !== 'setup' || values?.json || args.includes('--json') || !tty) {
