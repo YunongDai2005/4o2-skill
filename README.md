@@ -1,9 +1,21 @@
-# 4O2 · Text classification and NPC dialogue without asking users for API keys
+# 4O2 · Live AI for static HTML, GitHub Pages and indie games
+
+Sort a bug report on GitHub Pages or let a player bargain with a ferry keeper. [4O2](https://4o2.org/) runs shared AI without asking visitors for API keys. Start in a browser module with two lines and no registration.
+
+```js
+import O4O2 from "https://4o2.org/v1/4o2.mjs"
+const { outputText } = await O4O2.ask("Reply as a ferryman.", "Can I sing?", { fallback: "One verse will do." })
+```
+
+- **Web and games.** Use the browser SDK for static HTML, GitHub Pages, itch.io HTML5, Godot Web and Unity WebGL. Keep a Roblox Run Key on the game server.
+- **Native and desktop.** [Six single-file clients](https://4o2.org/register?platform=public-http) cover Godot, Unity, Python, Swift, Rust and JavaScript without Node.js. Choose public HTTP only when anyone with the task ID may use the quota.
+- **Local and offline.** Run a compatible task on the device or a paired `4o2-drive.v1` companion. Bundle written dialogue and manual controls so the app still works offline. The [escape hatch](escape-hatch/) includes a blackout drill and self-hosted routes.
+- **Shared tables.** [Living Artifacts](https://4o2.org/living) compares two schedules or rulesets locally. Publish a version for others to fork and sync.
 
 | Start with one HTML file | What happens when the pool is busy |
 | --- | --- |
 | [Classify text on GitHub Pages without exposing an API key](examples/github-pages-text-classifier/) | The feedback note stays in the editor. Choose `bug`, `feature` or `question` by hand. |
-| [Add AI NPC dialogue to an itch.io HTML5 game without player API keys](examples/itchio-html5-npc-dialogue/) | The ferry keeper speaks an authored line. The game still follows the player's choices. |
+| [Add AI NPC dialogue to an itch.io HTML5 game without player API keys](examples/itchio-html5-npc-dialogue/) | The ferry keeper uses a written line. The game still follows the player's choices. |
 | [Reconcile field takes across devices](examples/local-first-delegation/) | Levels, quick tags and original notes remain in the session log. Clipped takes stay unverified. |
 
 [4O2](https://4o2.org/) runs a [shared public pool](#what-the-pool-covers) for user-initiated tasks. Light tasks run on a click without a login popup. A coding agent can set up the project without a human account or an existing key.
@@ -18,7 +30,9 @@ Open a starter's `index.html` directly for offline use. To serve the pages local
 python3 -m http.server 8000 --bind 127.0.0.1
 ```
 
-On localhost, the feedback editor and field session can set up a development task on first model use. **The ferry stays offline everywhere when `TASK_ID` is empty.** Pay or sing, land on the far bank, then choose **Copy AI Remix Prompt** to adapt the story. **For a fork**, run the command in the [classifier](examples/github-pages-text-classifier/README.md), [game](examples/itchio-html5-npc-dialogue/README.md) or [field session](examples/local-first-delegation/README.md) guide once in your own project. Put only the returned public `taskId` in `index.html`. Reusing a creator's ID also reuses their allocation.
+On localhost, the feedback editor and field session can set up a development task on first model use. **The bundled ferry stays offline everywhere when `TASK_ID` is empty.** Pay or sing, land on the far bank, then choose **Copy AI Remix Prompt** to adapt the story. **For a fork**, run the command in the [classifier](examples/github-pages-text-classifier/README.md), [game](examples/itchio-html5-npc-dialogue/README.md) or [field session](examples/local-first-delegation/README.md) guide once in your own project. Put only the returned public `taskId` in `index.html`. Reusing a creator's ID also reuses their allocation.
+
+In the [latest itch.io edition of The last ferry](https://yunongdai2005.itch.io/npc-dialogue-bridge), tell Nell why you’re late in up to 140 characters. Switch to written dialogue at any time, or download a clean HTML starter with a blank task ID. Choose offline mode before answering to keep your reason on the device.
 
 In the Field Session & Take Reconciler, compare two phones at 5× different gain. Both read 4.0× their own noise floor with **0 calls**. Use **Outbound Policy** to keep the log local, preview a redacted summary or approve a full note. Only **Suggest edit** delegates a revision through `O4O2.delegate`.
 
@@ -32,6 +46,8 @@ npx --yes create-4o2@latest --where browser --name note-summary --task "Summariz
 ```
 
 The agent can also send one `POST https://4o2.org/v1/dev/quickstart` from a trusted machine. Keep the owner token and any server Run Key private. [HTTP setup and task edits](https://4o2.org/docs/setup.md)
+
+New tasks default to `open-horizon` (OH/1). Code and formatting are allowed. Each call has limits, and all keys and player seats draw on the same app budget.
 
 For the [summary example](examples/00-five-line-quickstart.html), load `https://4o2.org/v1/4o2.js` and use the public ID.
 

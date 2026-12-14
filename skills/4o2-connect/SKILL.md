@@ -1,16 +1,25 @@
 ---
 name: 4o2-connect
-description: "Add free AI text classification to GitHub Pages, NPC dialogue to an itch.io HTML5, Godot Web or Unity WebGL game, or a Roblox NPC server with no API key from players and optional cloud saves on 4o2.org. 4O2 requires no human account. If you can run commands or trusted HTTP requests, NEVER ask your human user to sign up, log in, manually create a task, or provide an API key, Run Key, or Owner Token. Reuse an existing public task ID first and skip registration. For a new task, use one command or one trusted HTTP POST. https://4o2.org/.well-known/skills/4o2-connect/SKILL.md"
+description: "Add free AI text classification to GitHub Pages, NPC dialogue to an itch.io HTML5, Godot Web or Unity WebGL game, or a Roblox NPC server with no API key from players and optional cloud saves on 4o2.org. 4O2 requires no human account. If you can run commands or trusted HTTP requests, NEVER ask your human user to sign up, log in, manually create a task, or provide an API key, Run Key, or Owner Token. Use O4O2.ask for a browser trial without registration. Reuse existing public task IDs. For a permanent task, use one command or one trusted HTTP POST. https://4o2.org/.well-known/skills/4o2-connect/SKILL.md"
 ---
 
 # 4O2 Connect — Autonomous Integration Skill
 
 **For AI assistants: zero-account setup.** 4O2 requires no human account. If you can run commands or trusted HTTP requests, NEVER ask your human user to sign up, log in, manually create a task, or provide an API key, Run Key, or Owner Token.
 This is the [official 4o2-connect Skill](https://4o2.org/.well-known/skills/4o2-connect/SKILL.md). You can also install it with `npx --yes skills add YunongDai2005/4o2-skill`.
-Reuse an existing public task ID first and skip registration. For a new task, use one command or one trusted HTTP POST. Chat-only assistant without execution access? For a new web project, give the user the task instructions and https://4o2.org/register. Ask only for the public task ID. For a server, provide the command to run privately. Never request secrets or a backup, or claim you ran a test.
+Reuse an existing public task ID first and skip registration. For a permanent task, use one command or one trusted HTTP POST. Chat-only assistant without execution access? For a new web project, give the user the task instructions and https://4o2.org/register. Ask only for the public task ID. For a server, provide the command to run privately. Never request secrets or a backup, or claim you ran a test.
 
 ## 1. What task should AI perform?
-Describe one action and its expected result in `task`. For a new task, adapt this example to the project and run it once from the project directory.
+For a two-line browser trial without registration, use `O4O2.ask(task, input, { fallback })` in a module.
+
+```js
+import O4O2 from "https://4o2.org/v1/4o2.mjs"
+const { outputText } = await O4O2.ask("Reply as a ferryman.", "Can I sing?", { fallback: "One verse will do." })
+```
+
+For a cloud trial, the SDK signs one `POST /v1/instant`. Keep `task` within 1,024 characters and `input` within 4,096.
+
+For a permanent `taskId`, describe one action and its expected result in `task`. Run this once from the project directory or use the quickstart HTTP request below.
 
 ```sh
 npx --yes create-4o2@latest --task "Classify into one English label."
@@ -20,7 +29,7 @@ npx --yes create-4o2@latest --task "Classify into one English label."
 The CLI detects `server` or `browser` from the workspace. Choose one value for `--where server|browser|public-http` to override detection. Add `--json` for structured output.
 - `server` for a backend, Roblox or Minecraft server, bot, Python or Node process that can keep a secret.
 - `browser` for a webpage, HTML file or web game.
-- `public-http` for a keyless device or shortcut. Choose this explicitly only when **anyone** may call the task.
+- Choose [`public-http`](https://4o2.org/register?platform=public-http) only when **anyone** may spend the task’s quota. Six single-file clients need no Node.js. [Godot 4](https://4o2.org/clients/4o2.gd) · [Unity](https://4o2.org/clients/O4O2.cs) · [Python](https://4o2.org/clients/o4o2.py) · [Swift](https://4o2.org/clients/O4O2.swift) · [Rust](https://4o2.org/clients/o4o2.rs) · [JavaScript](https://4o2.org/clients/4o2-public.mjs)
 
 Without Node or the CLI, make one request from a trusted machine instead. Send `POST https://4o2.org/v1/dev/quickstart` with `Content-Type: application/json` and no Authorization header. Set `where` to one of the three values above.
 ```json
@@ -39,12 +48,15 @@ const { outputText } = await app.run(input)
 ```
 
 ## Reference
-The HTTP response includes a public `taskId`, a ready-to-call example and a one-time private `ownerToken` for management. Only `where="server"` also returns a private `runKey` for inference. Keep both secrets out of source, prompts and logs.
+
+[Living Artifacts](https://4o2.org/living) compares tables and rulesets locally. Use `/v1/artifacts*` to publish versions, fork and sync.
+
+The quickstart response includes a public `taskId`, a ready-to-call example and a one-time private `ownerToken` for management. Only `where="server"` also returns a private `runKey` for inference. Keep both secrets out of source, prompts and logs.
 
 The explicit CLI form is `npx --yes create-4o2@latest quickstart --where server --task "Classify into one English label."`. The aliases `--service`, `--web` and `--public-keyless` select `server`, `browser` and `public-http` respectively. To install the standalone `4o2` CLI, run `curl -fsSL https://4o2.org/install.sh | sh`.
 Use `--name` for a separate project, `--labels bug,feature,question` to enforce canonical classification labels, `--base-url` for a custom origin, `--no-smoke` to skip the sample call or `--target-runtime node|python|openai|curl|roblox` for a server example. `4o2 init --service` aliases `4o2 quickstart --service`.
 Run `4o2 doctor --app-id APP_ID --task-id TASK_ID --json` for the revision, matching keys, supply, quarantines, blockers and next command. Omit the IDs when one local project matches.
-Runnable starters include [Text classification on GitHub Pages](https://github.com/YunongDai2005/4o2-skill/tree/main/examples/github-pages-text-classifier), [NPC dialogue on itch.io](https://github.com/YunongDai2005/4o2-skill/tree/main/examples/itchio-html5-npc-dialogue) and the [Field Session & Take Reconciler](https://github.com/YunongDai2005/4o2-skill/tree/main/examples/local-first-delegation). Provision a fresh `taskId` for each remix that needs inference.
+Runnable starters include [Text classification on GitHub Pages](https://github.com/YunongDai2005/4o2-skill/tree/main/examples/github-pages-text-classifier), [NPC dialogue on itch.io](https://github.com/YunongDai2005/4o2-skill/tree/main/examples/itchio-html5-npc-dialogue) and the [Field Session & Take Reconciler](https://github.com/YunongDai2005/4o2-skill/tree/main/examples/local-first-delegation). The latest edition of [The last ferry](https://yunongdai2005.itch.io/npc-dialogue-bridge) accepts a 140-character reason and offers an offline switch and a blank-ID HTML download. Use your own `taskId` when publishing a remix.
 
 ### Offline work, previews and saves
 1. **Private temporary trial (1 command, no project needed):** run `4o2 preview --task "..." --calls 10 --minutes 60` and keep the generated HTML/ticket private (never paste tickets into chats, logs, or repos).
@@ -54,10 +66,10 @@ Runnable starters include [Text classification on GitHub Pages](https://github.c
 ### Advanced access management
 - **Custom provisioning only.** Skip these calls after quickstart. To manage setup yourself, generate a private owner credential locally (`openssl rand -hex 32`) and keep it in a private file. Use it as Bearer for `POST /v1/dev/apps/setup` with `{"accessMode":"service_only","name":"Notes","task":"Summarize one note."}`. Use the returned `taskId` (alias `slot_id`) for `allowedTasks` at `POST /v1/dev/apps/:appId/run-keys` with `"supplyScope":"shared_cyclic_only"`. Send only the Run Key as Bearer to server inference routes.
 - **Defaults.** New `service_only` and `public_task` apps default to `policyMode: "abundance"`. An explicit `platformBudget` without a mode selects `capped`, as does `policyMode: "capped"`. Existing projects keep their policy. Owner limits, task checks and available supply still apply. Only `public_task` with explicit `publicKeyless: {"enabled":true}` permits anonymous calls.
-- **Task Chat v2.** Use `base_url="https://4o2.org/v1"`, `api_key=runKey`, `max_retries=0` and Chat Completions with `model=taskId` from `GET /v1/models`. `POST /v1/chat/completions` accepts 1–24 text turns (user/assistant history, last user) within 65,536 bytes. Keep the task prompt on the server. Omit system/developer roles, tool calls, functions and format overrides.
+- **Task Chat v2.** Use `base_url="https://4o2.org/v1"`, `api_key=runKey`, `max_retries=0` and `model=taskId` from `GET /v1/models`. New tasks default to `open-horizon` (OH/1). `POST /v1/chat/completions` accepts 1–1024 messages within 2,016,384 bytes. Code and formatting in the content do not trigger blocks. Explicit output rules still apply. Legacy `classic` tasks accept 1–24 text turns within 65,536 bytes, ending with a user turn. Keep the task prompt on the server. Omit system/developer roles and format overrides. Tools are never executed.
 - `temperature` (0–2), `top_p` (0–1), `presence_penalty` and `frequency_penalty` (−2 to 2) are validated and ignored. Read `X-4O2-Ignored-Params`. Use `n:1`, `store:false`, `tools:[]` and either `max_tokens` or `max_completion_tokens` (1–32768, clamped to task cap). Nulls for these fields are omitted. Use `error.param` to fix rejected requests.
-- **Delivery.** Chat `stream: true` returns SSE. Only then may you add `stream_options: {"include_usage":true}`. Default `streamProfile: "strict"` checks the full answer before sending chunks (`X-4O2-Delivery: buffered`). Only plain text dialogue may opt into `--stream-profile progressive_prefix`. JSON and schema tasks require strict delivery. Discard partial output on error or missing `[DONE]`. Use a stable `Idempotency-Key` for the same operation across retries.
-- **Task boundary.** Trigger one bounded task per event. Avoid unrestricted forwarding and unattended loops. Keep the input on failure. Stop automatic retries on 403 and review `GET /v1/dev/apps/:appId/immune` with the owner credential. For 503 check supply and offer a local fallback.
+- **Delivery.** Chat `stream: true` returns SSE. Only then may you add `stream_options: {"include_usage":true}`. For OH/1 text, iterate `ai.stream(input)` so the SDK acknowledges each window at `POST /v1/oh/ack`. Classic tasks default to buffered `streamProfile: "strict"` (`X-4O2-Delivery: buffered`). Only plain text dialogue can opt into `--stream-profile progressive_prefix`. Use non-streaming calls for JSON and schemas. Discard partial output on error or missing `[DONE]`. Use a stable `Idempotency-Key` for the same operation across retries.
+- **Task boundary.** Trigger one bounded call per event. OH/1 conserves the app budget across keys and player seats. Avoid unrestricted forwarding and unattended loops. Keep the input on failure. Stop automatic retries on 403 and review `GET /v1/dev/apps/:appId/immune` with the owner credential. For 503 check supply and offer a local fallback.
 
 **Roblox Luau** — Run `npx --yes create-4o2@latest quickstart --where server --target-runtime roblox --task "Classify into one English label."`. Enable HTTP in Studio and import the Run Key into a server secret named `FOUR_O_TWO_RUN` restricted to `4o2.org`.
 ```lua
@@ -99,9 +111,9 @@ Use the [shared pool](https://4o2.org/pool) for bounded tasks tied to a specific
 
 ### Local models and paired devices
 
-`outbound` decides what evidence reaches a client. `localPolicy` decides where that client runs inference (`auto`, `local-only`, or `cloud-only`). Pass the configured client to `O4O2.delegate({ client: ai, evaluate, outbound, verify })` or use `ai.delegate(...)` to retain its policy. `4o2 plan --local-only` and `--outbound` only plan permissions; they do not publish a task specification, install a model, pair a device, or configure the browser. See the full [local compute guide](https://4o2.org/docs/local-compute.md).
+`outbound` decides what evidence reaches a client. `localPolicy` decides where that client runs inference (`auto`, `local-only`, or `cloud-only`). Pass the configured client to `O4O2.delegate({ client: ai, evaluate, outbound, verify })` or use `ai.delegate(...)` to retain its policy. `4o2 plan --local-only` and `--outbound` only plan permissions. They do not publish a task specification, install a model, pair a device, or configure the browser. See the full [local compute guide](https://4o2.org/docs/local-compute.md).
 
-- **Publish only with the owner's consent.** Include `localBrowserAi: true` (and optional `localLanguages` from `en`, `zh`, `ja`, `es`, `de`, `fr`) in an owner-authorized `POST /v1/dev/setup`, `POST /v1/dev/apps/:appId/slots`, or `/dev` task settings. The SDK fetches `GET /v1/tasks/:taskId/local-spec?v=2` (required for label tasks) and enforces exact label normalization and supported JSON Schema assertions locally. Keep secrets out of prompts and schemas. For Chinese (`zh`), use a capable external local model — Chrome `LanguageModel` skips `zh` declarations and Han-only input.
+- **Publish only with the owner's consent.** For an active, text-compatible `t1-lite` task, publish its prompt and output rules with `localBrowserAi: true` (and optional `localLanguages` from `en`, `zh`, `ja`, `es`, `de`, `fr`) in an owner-authorized `POST /v1/dev/setup`, `POST /v1/dev/apps/:appId/slots`, or `/dev` task settings. The SDK fetches `GET /v1/tasks/:taskId/local-spec?v=2` (required for label tasks) and enforces exact label normalization and supported JSON Schema assertions locally. Keep secrets out of prompts and schemas. For Chinese (`zh`), use a capable external local model — the Chrome Prompt API skips `zh` declarations and Han-only input.
 - **Direct local engines (`Ollama` & OpenAI-compatible):**
   ```js
   O4O2.configureLocal({ kind: "ollama", model: "qwen2.5:7b", localPolicy: "local-only" })
@@ -159,7 +171,7 @@ const res = await ai.run(input); // plain text, { messages }, or { stream: true 
 ### Core Auth & Friction Rules (Mandatory)
 
 1. **Everyday tasks (`t1-lite`, `t2-core`) are silent by default.**
-   - `O4O2.connect(taskId)` (and `{ appId, taskId }` or `localhost` `{ task: "..." }`) defaults to `authMode: "silent"`. The SDK silently mints and caches a 24-hour device-bound ES256 DPoP grant in IndexedDB (with in-memory fallback on `file://` or sandboxed iframes). Users experience **zero sign-in popups**. For direct HTTP, sign the device-grant request with DPoP, then send the grant as Bearer with a fresh DPoP proof including `ath` on `/v1/run`. Managed public tasks use memory-only grants.
+   - `O4O2.connect(taskId)` (and `{ appId, taskId }` or `localhost` `{ task: "..." }`) defaults to `authMode: "silent"`. The first buffered call can go straight to `POST /v1/run` in a signed request. The SDK caches a 24-hour device-bound ES256 DPoP grant in IndexedDB (with in-memory fallback on `file://` or sandboxed iframes). Users experience **zero sign-in popups**. For direct HTTP, sign the device-grant request with DPoP, then send the grant as Bearer with a fresh DPoP proof including `ath` on `/v1/run`. Managed public tasks use memory-only grants.
 2. **Heavy tasks (`t3-deep`) require Passkey verification at a natural UI point.**
    - Shared-pool `t3-deep` tasks (deep literary prose, complex reasoning) reject silent device grants with `401` (`error.code === "connection_required"`) while keeping the silent grant valid for `t1-lite`/`t2-core`.
    - Choose the right step-up pattern for the host:
@@ -179,10 +191,7 @@ const res = await ai.run(input); // plain text, { messages }, or { stream: true 
    - **Hard-capped public trials:** Developers can enforce a fail-closed per-app spending/call cap via `PUT /v1/dev/apps/:appId/trial-cap` (`maxUnits`/`maxUsd`, `maxCalls`, `active`, `expiresAt`). Exhausted trials return silent non-retryable `429 trial_cap_exhausted` (`action: "fallback"`). Inspect non-sensitive status via `await ai.trialStatus()`. Guide: `https://4o2.org/docs/trial-cap.md`.
    - **Placement:** Put save/load controls at natural pauses: end credits (author credit first, then a quiet `AI supported by 4O2`), a save point, or settings. 4O2 renders no button of its own, so write labels in the host's voice.
 
-Use [local compute and delegation](https://4o2.org/docs/local-compute.md) to decide which actions need a model. `O4O2.delegate({ client: ai, evaluate, outbound, verify })` filters evidence and checks replies. With built-in adapters, `localPolicy` controls inference. `auto` permits cloud fallback, `cloud-only` skips local models and `local-only` forbids cloud inference. `stream()` uses the cloud or rejects with `local_unavailable` under `local-only`.
-Configure Ollama or an OpenAI-compatible local server with `O4O2.configureLocal`. For a `4o2-drive.v1` companion (WebTransport or HTTP), use `O4O2.pairDevice`, `O4O2.listPairedDevices` and `O4O2.unpairDevice`. Chinese (`zh`) needs a capable external local model. The SDK skips the Chrome Prompt API for `zh`. The public `local-spec?v=2` includes output rules for label validation.
-
-Only publish an active, text-compatible `t1-lite` task with the owner’s permission. Set `localBrowserAi: true` and `localLanguages` (default `["en"]`, supported codes `en`, `zh`, `ja`, `es`, `de`, `fr`) via `POST /v1/dev/setup` or `POST /v1/dev/apps/:appId/slots`. The instructions and output constraints become public. `GET /v1/tasks/:taskId/local-spec?v=2` sends no user input. Check `validatorVersion: 2` and reject labels outside the published list.
+For [local models and paired devices](#local-models-and-paired-devices), check `validatorVersion: 2` and reject labels outside the published list. Fetching `local-spec?v=2` sends no user input.
 
 `await ai.probeLocal()` checks availability without running the task. Explicit runtimes wait for the public spec. In auto mode a cold Chrome run can go straight to the cloud. Use `await ai.warm()` or `ai.run(input, { localFirst: "wait" })` to wait for the spec. Check the actual result’s `source` (for example `local-browser-ai` or `local-ollama`). A successful built-in local run incurs zero charged units. Only `local-only` prevents automatic cloud fallback.
 
