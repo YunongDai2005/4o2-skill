@@ -23,10 +23,11 @@
   <p id="status" role="status"></p>
   <button id="replay" type="button" hidden>Play again</button>
 
-  <script src="https://4o2.org/4o2.js"></script>
+  <script src="https://4o2.org/v1/4o2.js"></script>
   <script>
-    // Set both public IDs for a published game. Leave both undefined on localhost.
-    const appId = undefined, slotId = undefined;
+    // See game-engines/README.md. Use only your own public taskId.
+    // Never share private management credentials or Run Keys. Test the local mock offline.
+    const taskId = "";
     const el = id => document.getElementById(id);
     const question = el("question"), ask = el("ask"), local = el("local"), status = el("status");
     const transcript = el("transcript");
@@ -62,9 +63,8 @@
           "Answer the player's question in character in one sentence. Reveal the drawer only when asked about the key or your desk. " +
           "Return JSON with a string reply and boolean clue_unlocked, true only when you reveal the drawer. " +
           JSON.stringify({ previousTurns: history, question: draft });
-        if (!useMock) ai ??= O4O2.connect({ appId, slotId });
-        // If your title screen calls ai.ensureAuthorized(), set autoAuthorize: false here.
-        const result = useMock ? mock(draft) : unpack(await ai.run(input, { autoAuthorize: true }));
+        if (!useMock) ai ??= O4O2.connect(taskId || {});
+        const result = useMock ? mock(draft) : unpack(await ai.run(input, { autoAuthorize: false }));
         if (typeof result?.reply !== "string" || !result.reply.trim()) throw new Error("Missing reply");
         const reply = result.reply.trim().slice(0, 500);
         history.push({ question: draft, reply });

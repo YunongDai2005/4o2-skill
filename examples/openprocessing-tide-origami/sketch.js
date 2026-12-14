@@ -1,6 +1,9 @@
 // Paste this file into a p5.js sketch on OpenProcessing.
+// See examples/openprocessing-tide-origami/README.md. Use your own public taskId.
+// Never share private management credentials, owner tokens or Run Keys.
+// Block the SDK after p5 loads and change both chips to verify the local drawing fallback.
 const TASK_ID = "YOUR_TASK_ID";
-const SDK_URL = "https://4o2.org/4o2.js";
+const SDK_URL = "https://4o2.org/v1/4o2.js";
 
 // p5 binds these unused sensor listeners before setup(), even in restricted embeds.
 const embeddingPolicy = document.permissionsPolicy ?? document.featurePolicy;

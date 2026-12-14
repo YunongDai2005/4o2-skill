@@ -83,7 +83,7 @@ test("a cached SDK also falls back if its API host disappears", async t => {
   await editor.nodes.suggest.onclick();
   assert.equal(editor.nodes.note.value, draft);
   assert.match(editor.nodes.status.textContent, /by hand/);
-  const { nodes } = mount(t, "examples/itchio-html5-npc-dialogue", cached);
+  const { nodes } = mount(t, "examples/itchio-html5-npc-dialogue", { ...cached, taskId: "last-ferry" });
   await nodes.second.onclick();
   assert.equal(nodes.state.textContent, "Midriver · 1 coin");
   assert.match(nodes.line.textContent, /verse twice/);

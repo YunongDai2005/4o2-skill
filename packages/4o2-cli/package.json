@@ -1,7 +1,7 @@
 {
   "name": "create-4o2",
   "version": "0.2.4",
-  "description": "Zero-dependency CLI to connect web apps, games, Roblox/Minecraft servers, bots, and OpenAI SDKs to 4O2 with Run Keys, abundance mode, and passkey saves.",
+  "description": "Add text classification or NPC dialogue to static sites and HTML games without a backend or visitor API keys. Server integrations use private Run Keys.",
   "homepage": "https://4o2.org",
   "repository": {
     "type": "git",
@@ -18,7 +18,16 @@
     "gamedev",
     "roblox",
     "openai-compatible",
-    "browser-extension"
+    "browser-extension",
+    "github-pages",
+    "static-site",
+    "single-file-html",
+    "no-backend",
+    "no-api-key",
+    "text-classification",
+    "intent-detection",
+    "npc-dialogue",
+    "itch-io"
   ],
   "license": "MIT",
   "type": "module",

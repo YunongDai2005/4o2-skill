@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
-import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
+import { mirrorDifferences } from "../scripts/check-mirrors.mjs";
 import { mount } from "./helpers/starter.mjs";
 
 const root = new URL("../", import.meta.url);
@@ -57,7 +58,7 @@ test("the fork setup command matches the task and a blank foreign copy never loa
     const { nodes, scripts, calls, connections } = open(t, { url });
     assert.equal(nodes.setup.hidden, false);
     const command = nodes.command.textContent;
-    assert.ok(command.startsWith("npx --yes create-4o2@latest quickstart --web --name field-take-reconciler --task"));
+    assert.ok(command.startsWith("npx --yes create-4o2@latest --where browser --name field-take-reconciler --task"));
     assert.ok(intro.includes(command) && read(folder + "/README.md").includes(command));
     for (const mode of ["none", "selected", "allow"]) {
       policy(nodes, mode);
@@ -221,20 +222,19 @@ test("CLI 0.2.4 keeps planning offline and only adds outboundPolicy on request",
 });
 
 if (existsSync(new URL("workers/edge-app/public/4o2.mjs", companion))) {
-  test("paired repositories ship identical skill and CLI files", () => {
-    const same = (local, remote) => assert.ok(readFileSync(new URL(local, root))
-      .equals(readFileSync(new URL(remote, companion))), local);
-    same("skills/4o2-connect/SKILL.md", "workers/edge-app/public/.well-known/skills/4o2-connect/SKILL.md");
-    function compare(dir) {
-      const files = readdirSync(new URL(dir, root), { withFileTypes: true });
-      assert.deepEqual(files.map(f => f.name).sort(), readdirSync(new URL(dir, companion)).sort());
-      for (const file of files) {
-        const path = dir + "/" + file.name;
-        if (file.isDirectory()) compare(path);
-        else same(path, path);
-      }
+  test("paired checkouts have compatible CLI runtime files", t => {
+    // Report pending documentation and search metadata syncs in development.
+    // The standalone release check requires exact matches for these files too.
+    const dir = "packages/4o2-cli/";
+    const differences = mirrorDifferences();
+    const editorial = ["skills/4o2-connect/SKILL.md", dir + "README.md", dir + "package.json"];
+    assert.deepEqual(differences.filter(path => !editorial.includes(path)), []);
+    if (differences.length) t.diagnostic("Sync before release: " + differences.join(", "));
+    function runtime(base) {
+      const { description, keywords, ...manifest } = JSON.parse(readFileSync(new URL(dir + "package.json", base), "utf8"));
+      return manifest;
     }
-    compare("packages/4o2-cli");
+    assert.deepEqual(runtime(root), runtime(companion));
   });
 
   test("the companion SDK verifies the starter proposal and supplies fresh operation IDs", async t => {

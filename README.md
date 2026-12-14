@@ -12,13 +12,13 @@
 
 ## Try a starter
 
-Open a starter's `index.html` directly for offline use. To try the model, run this from the repository root and open the [feedback editor](http://127.0.0.1:8000/examples/github-pages-text-classifier/), [the ferry](http://127.0.0.1:8000/examples/itchio-html5-npc-dialogue/) or [the field session](http://127.0.0.1:8000/examples/local-first-delegation/).
+Open a starter's `index.html` directly for offline use. To serve the pages locally, run this from the repository root and open the [feedback editor](http://127.0.0.1:8000/examples/github-pages-text-classifier/), [the ferry](http://127.0.0.1:8000/examples/itchio-html5-npc-dialogue/) or [the field session](http://127.0.0.1:8000/examples/local-first-delegation/).
 
 ```sh
 python3 -m http.server 8000 --bind 127.0.0.1
 ```
 
-The first model action on localhost lets the SDK set up a development task. A published copy with an empty `TASK_ID` stays local. **For a fork**, run the command in the [classifier](examples/github-pages-text-classifier/README.md), [game](examples/itchio-html5-npc-dialogue/README.md) or [field session](examples/local-first-delegation/README.md) guide once in your own project. Put only the returned public `taskId` in `index.html`. Reusing a creator's ID also reuses their allocation.
+On localhost, the feedback editor and field session can set up a development task on first model use. **The ferry stays offline everywhere when `TASK_ID` is empty.** Pay or sing, land on the far bank, then choose **Copy AI Remix Prompt** to adapt the story. **For a fork**, run the command in the [classifier](examples/github-pages-text-classifier/README.md), [game](examples/itchio-html5-npc-dialogue/README.md) or [field session](examples/local-first-delegation/README.md) guide once in your own project. Put only the returned public `taskId` in `index.html`. Reusing a creator's ID also reuses their allocation.
 
 In the Field Session & Take Reconciler, compare two phones at 5× different gain. Both read 4.0× their own noise floor with **0 calls**. Use **Outbound Policy** to keep the log local, preview a redacted summary or approve a full note. Only **Suggest edit** delegates a revision through `O4O2.delegate`.
 
@@ -28,7 +28,7 @@ Install the [4o2-connect skill](skills/4o2-connect/SKILL.md) with the first comm
 
 ```sh
 npx --yes skills add YunongDai2005/4o2-skill
-npx --yes create-4o2@latest quickstart --web --name note-summary --task "Summarize one note in one sentence." --json
+npx --yes create-4o2@latest --where browser --name note-summary --task "Summarize one note in one sentence." --json
 ```
 
 The agent can also send one `POST https://4o2.org/v1/dev/quickstart` from a trusted machine. Keep the owner token and any server Run Key private. [HTTP setup and task edits](https://4o2.org/docs/setup.md)
@@ -49,11 +49,37 @@ button.onclick = async () => {
 
 Tasks created without a project URL can run from any origin, including `file://`, with limited supply. Adding a public project URL opens more of the pool and enables cross-device saves. Offer Passkey verification when a person chooses to save across devices or requests a heavier task that requires it.
 
+## Decide when and where to run a model
+
+Use [`O4O2.delegate` for a single decision](examples/local-first-delegation/). Create the flow once and call `step` on a user action. For example, given a feedback task with three labels and its public `taskId`, keep manual choices local and send only an approved excerpt.
+
+```js
+const ai = O4O2.connect(taskId, { localPolicy: "auto" })
+const flow = O4O2.delegate({
+  client: ai,
+  evaluate: note => note.tag ? { status: "resolved", value: note.tag }
+    : !note.text.trim() ? { status: "insufficient", missing: "text" }
+    : { status: "delegate", evidence: note.approvedExcerpt, fallback: null },
+  outbound: excerpt => excerpt?.trim() || null,
+  verify: reply => ["bug", "feature", "question"].includes(reply.outputLabel)
+    ? { ok: true, value: reply.outputLabel } : false
+})
+const decision = await flow.step({ text: "Export fails.", approvedExcerpt: "Export fails." })
+```
+
+Ignore `superseded` decisions and keep the draft on failure. `outbound: "none"` blocks delegation. `outbound` controls the evidence sent to the client. Choose the client's `localPolicy` separately.
+
+For [local models and paired devices](skills/4o2-connect/SKILL.md#local-models-and-paired-devices), the owner must first opt a compatible `t1-lite` task into **public** instructions and output rules with `localBrowserAi: true`. The SDK reads `/v1/tasks/:taskId/local-spec?v=2`. A quickstart or `plan --local-only` alone does not enable local inference.
+
+- Start an installed Ollama model and call `O4O2.configureLocal({ kind: "ollama", model: "qwen2.5:7b", localPolicy: "local-only" })` before connecting. For a trusted OpenAI-compatible local server, use `kind: "openai-compat"` with the installed model ID and `baseUrl: "http://127.0.0.1:8080"`.
+- Alternatively, pair a trusted `4o2-drive.v1` companion using `O4O2.pairDevice(codeFromUser)`. Keep the code private. Show `O4O2.listPairedDevices()` and let the user forget a device with `O4O2.unpairDevice(deviceId)`. Use an external model that supports Chinese for `zh`. The Chrome adapter skips `zh` tasks and Han-only input.
+- Use `O4O2.connect(taskId, { localPolicy: "local-only" })` for a single-turn text `run()` without cloud inference. The SDK, public specification and engine can still require network access. Check `result.source` and keep a bundled fallback. The default `auto` allows cloud fallback. `cloud-only` bypasses local execution. For built-in adapters, **`stream()` is cloud-only** and rejects with `local_unavailable` under `local-only`.
+
 ## Pick your platform
 
 | Platform | What the complete recipe includes |
 | --- | --- |
-| Server, Roblox, Minecraft, bot, Shortcuts, n8n or hardware | Run `npx --yes create-4o2@latest quickstart --service --task "..."` on a trusted machine to create a task and a scoped Run Key. Keep the key on the server. Call `POST https://4o2.org/v1/run` or use an OpenAI SDK with `https://4o2.org/v1` and `model: "<taskId>"`. |
+| Server, Roblox, Minecraft, bot, Shortcuts, n8n or hardware | Run `npx --yes create-4o2@latest --where server --task "..."` on a trusted machine to create a task and a scoped Run Key. Keep the key on the server. Call `POST https://4o2.org/v1/run` or use an OpenAI SDK with `https://4o2.org/v1` and `model: "<taskId>"`. |
 | Static web / React / Vite | Single-ID silent connection (`O4O2.connect("your-task-id")`), hover prewarm, 24h DPoP silent device grants, optional `ai.keep()` passkey cross-device saves, optional `AI supported by 4O2` credit, and `preferLocal`. |
 | HTML5 games / Godot Web / Unity WebGL | A single-file NPC game and browser bridges for player-initiated dialogue. Start with one task ID. Add your itch.io project URL when you need Passkey or broader pool access. |
 | Chrome extension / Manifest V3 | Packaged SDK, extension CSP, and direct in-panel `chrome-extension://<id>` passkey sign-in (`launchWebAuthFlow` fallback). |
@@ -71,7 +97,7 @@ Use one bounded call per click, game turn or installation event. Keep a local fa
 - **About.** 4O2 is lightweight infrastructure for sharing small AI tools and games. Reach the team at [contact@4o2.org](mailto:contact@4o2.org).
 - **Shared tier.** 4O2 charges no fees or revenue share. Tips, ordinary ads and one-time paid games and tools are welcome. Keep 4O2 capacity out of per-call charges, paid AI subscription tiers and API resale.
 - **Privacy.** 4O2 retains no inference prompts, images, outputs or raw IP addresses. For remote runs, the model provider receives the input and applies its own retention policy. Users can opt into cross-device saves or share a nickname or locale. [Privacy](https://4o2.org/privacy)
-- **Self-hosting.** The [MIT-licensed `escape-hatch/`](escape-hatch/) serves `/v1/run` and `/v1/chat/completions` with your task IDs and provider. The [blackout drill](test/escape-hatch.test.mjs) blocks the domain and all subdomains, then checks the classifier, ferry and both servers.
+- **Self-hosting.** The [MIT-licensed `escape-hatch/`](escape-hatch/) serves `/v1/run` and `/v1/chat/completions` with your task IDs and provider. Switch the server URL and credentials, or proxy browser calls through your backend. [CLI `eject`](packages/4o2-cli/README.md#leave-anytime-eject--self-hosting) includes a minimal browser client for buffered text, labels and basic JSON. Streaming, delegation, local runtimes, pairing and hosted saves need separate replacements. The [blackout drill](test/escape-hatch.test.mjs) blocks the domain and all subdomains, then checks the classifier, ferry and both servers.
 - **Limits.** URL-free tasks use the limited no-per-call-cost pool. By default it is exempt from app-level minute and day thresholds, with up to 32 concurrent runs per device grant and separate upstream limits. New apps on enforced routes start at 60 requests per rolling minute and 250,000 usage units per UTC day. On `429`, use a local fallback or wait for `Retry-After` when supplied. [Gateway limits](https://4o2.org/docs/ai-guide.md#bursts-and-capacity)
 
 [Skill instructions](skills/4o2-connect/SKILL.md) · [API guide](https://4o2.org/docs/ai-guide.md) · [Button guidelines](https://4o2.org/docs/connect.md) · [Button adaptation roadmap](skills/4o2-connect/references/button-adaptation-roadmap.md)
@@ -87,9 +113,10 @@ Use one bounded call per click, game turn or installation event. Keep a local fa
 | [Node API and MCP](examples/03-node-api-and-mcp.mjs) | Run `node examples/03-node-api-and-mcp.mjs` with Node 22+. A private `O4O2_OWNER_TOKEN` enables the optional owner-only MCP call. |
 | [HTML5 interrogation game](examples/05-web-game-interrogation.html) | Play up to four turns with a local mock or a hosted NPC. Use the [task schema](examples/game-engines/README.md#interrogation-task) when publishing. |
 | [Godot 4 Web and Unity WebGL](examples/game-engines/README.md) | Copy a browser bridge and follow the itch.io setup steps, or play the [live itch.io demo](https://yunongdai2005.itch.io/npc-dialogue-bridge). |
+| [The last ferry template](https://github.com/YunongDai2005/itchio-html5-npc-dialogue) | Remix a single-file itch.io game. Verify both routes offline with `node test.mjs` in the template. |
 | [GitHub Pages text classifier template](https://github.com/YunongDai2005/github-pages-text-classifier) | Click **Use this template** or try the [live feedback classifier](https://yunongdai2005.github.io/github-pages-text-classifier/). |
 | [Single-file GitHub Pages template](https://github.com/YunongDai2005/single-file-ai-html) | Click **Use this template** to publish one `index.html` AI tool on GitHub Pages with no backend. |
 
-Run `node --test` with Node 20+ to check the starters and self-hosted routes offline. The tests need no packages or keys.
+Run `node --test` with Node 20+ to check the starters and self-hosted routes offline. The tests need no packages or keys. For a coordinated release with a neighboring `../4o2` checkout, run `node scripts/check-mirrors.mjs` after syncing. It requires byte-for-byte agreement on the published skill and the entire CLI package.
 
 [MIT license](LICENSE)

@@ -12,7 +12,11 @@ node --test test/escape-hatch.test.mjs
 
 The drill rejects requests to `4o2.org` and every subdomain with `ENOTFOUND`. It runs the actual starter scripts with a simulated DOM. The draft survives, manual tags work and the ferry completes its crossing with written lines. It then checks both APIs through the Worker handler and a Node HTTP listener. Groq replies come from memory. Both servers must make **zero requests to 4O2**.
 
-## One-minute cutover
+## What moves with these tasks
+
+This example handles bounded Run and Chat requests for text and labels. Switch the origin and credentials, and adapt browser calls as shown below. Keep a reachable provider or a working local engine. The separate CLI `eject` command generates its own server and minimal browser client. Neither path replaces full SDK streaming, delegation, device pairing or cloud saves.
+
+## Server cutover
 
 With a provider ready, start in `escape-hatch/`. Keep the sample IDs or rename the keys in [tasks.example.json](tasks.example.json) to your existing task IDs and copy in your instructions, labels and limits. You can also supply the same map as a JSON string in `TASKS_JSON`.
 

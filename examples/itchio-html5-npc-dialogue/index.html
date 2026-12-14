@@ -1,14 +1,15 @@
 <!doctype html>
 <!--
-  AI coding agents: give this fork its own browser task before publishing.
-  npx --yes create-4o2@latest quickstart --web --name last-ferry --task "Speak as Nell, a night ferry keeper. React to the given scene in one line of up to 120 characters. Dialogue only. Respect the stated outcome." --json
-  Put only the public taskId in TASK_ID below. Keep owner credentials out of the ZIP.
-  A blank ID uses localhost setup or the written lines on any public host.
+  AI coding agents: edit turns, keep outcomes in game code and test both fares offline with TASK_ID empty.
+  For optional live lines, run in a new project and set TASK_ID to your own public taskId only.
+  npx --yes create-4o2@latest --where browser --name last-ferry --task "Speak as Nell, a night ferry keeper. React to the given scene in one line of up to 120 characters. Dialogue only. Respect the stated outcome." --json
+  Never share private management credentials, owner tokens or Run Keys.
 -->
 <html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" href="data:,">
   <title>The last ferry · AI NPC dialogue for an itch.io HTML5 game</title>
   <style>
     * { box-sizing: border-box }
@@ -22,7 +23,7 @@
     main { max-width: 37rem; margin: auto }
     header, footer { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: .5rem }
     h1 { margin: 0; font: normal clamp(1.85rem, 6vw, 2.65rem)/1.1 Georgia, serif; letter-spacing: -.025em }
-    #state, footer, details { font-size: .875rem; color: #4c6261 }
+    #state, footer { font-size: .875rem; color: #4c6261 }
     svg { display: block; width: 100%; margin: .75rem 0 1rem }
     h2 { margin: 0; font-size: .8rem; text-transform: uppercase; letter-spacing: .1em; color: #8b472a }
     #line {
@@ -48,7 +49,13 @@
     :focus-visible { outline: 2px solid #8b472a; outline-offset: 3px }
     footer { margin-top: 1.25rem; padding-top: .75rem; border-top: 1px solid #c8ccbd }
     a { color: inherit; text-underline-offset: .2em }
-    summary { cursor: pointer }
+    #setup { flex-basis: 100%; min-width: 0; padding-top: .75rem }
+    #setup p { margin: .5rem 0 }
+    .remix-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem }
+    #copy { flex: none; padding: .4rem .8rem; font-size: .875rem }
+    #copied { display: block }
+    #prompt { width: 100%; font: inherit }
+    #notice { margin: 0 }
     code { display: block; margin: .5rem 0; overflow-wrap: anywhere; user-select: all }
     @media (max-height: 460px) {
       body { padding-block: .75rem }
@@ -87,29 +94,46 @@
       <button id="again" type="button" hidden>Cross again</button>
     </div>
     <footer>
-      <details>
-        <summary>About this crossing</summary>
-        <p id="about">Each choice sends a short scene description to 4O2 for Nell’s reply. The game keeps a written line for every choice.</p>
-        <div id="setup" hidden>
-          To give Nell new lines, run this once in your project and put the public taskId in TASK_ID in index.html.
-          <code id="command"></code>
-        </div>
-      </details>
+      <p id="notice">Written dialogue · Plays offline</p>
       <a href="https://github.com/YunongDai2005/4o2-skill/tree/main/examples/itchio-html5-npc-dialogue" target="_blank" rel="noopener noreferrer">Source &amp; fork</a>
+      <section id="setup" aria-labelledby="remix">
+        <div class="remix-heading">
+          <h2 id="remix">Remix the crossing</h2>
+          <button id="copy" type="button">Copy AI Remix Prompt</button>
+        </div>
+        <span id="copied" role="status"></span>
+        <textarea id="prompt" aria-label="AI remix prompt" rows="7" readonly hidden></textarea>
+        <p id="story">Remix The last ferry in index.html. Edit the turns array and write a fallback line for each choice. Keep the fare and destination in game code. AI can change only Nell’s words.</p>
+        <p id="check">Leave TASK_ID empty and test offline. Pay one coin and ask about the light. Cross again, sing a lullaby and ask about the bell. Verify the written lines and a landing with 0 coins, then 1 coin, with no network requests.</p>
+        <p id="live">For optional live dialogue, create an independent browser task in your own project. Adapt the instruction to your story, then run this once.</p>
+        <code id="command">npx --yes create-4o2@latest --where browser --name last-ferry --task "Speak as Nell, a night ferry keeper. React to the given scene in one line of up to 120 characters. Dialogue only. Respect the stated outcome." --json</code>
+        <p id="safety">Set TASK_ID to your own public taskId. Never reuse a demo ID. Never share private management credentials, owner tokens, Run Keys or setup files. Block the SDK and replay both routes to verify the offline fallback.</p>
+      </section>
     </footer>
   </main>
   <script>
     const TASK_ID = "";
-    const TASK = "Speak as Nell, a night ferry keeper. React to the given scene in one line of up to 120 characters. Dialogue only. Respect the stated outcome.";
-    const local = ["http:", "https:"].includes(location.protocol) &&
-      ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname);
-    const enabled = local || Boolean(TASK_ID.trim());
     const el = id => document.getElementById(id);
-    if (!enabled) {
-      el("about").textContent = "This crossing uses the written lines. The whole game runs in this tab.";
-      el("setup").hidden = false;
-      el("command").textContent = `npx --yes create-4o2@latest quickstart --web --name last-ferry --task "${TASK}" --json`;
-    }
+    const enabled = Boolean(TASK_ID.trim());
+    if (enabled) el("notice").textContent = "Each choice sends a short scene cue to 4O2 for Nell’s reply.";
+
+    el("copy").onclick = async () => {
+      const prompt = ["story", "check", "live", "command", "safety"]
+        .map(id => el(id).textContent).join("\n\n");
+      const field = el("prompt");
+      try {
+        await navigator.clipboard.writeText(prompt);
+        field.hidden = true;
+        el("copied").textContent = "Prompt copied.";
+      } catch {
+        // Some embeds block clipboard access. Keep the same text selectable.
+        field.value = prompt;
+        field.hidden = false;
+        field.focus();
+        field.select();
+        el("copied").textContent = "Copy the selected prompt below.";
+      }
+    };
 
     const opening = "One coin to cross. Or sing me something my mother would know.";
     const places = ["Near bank", "Midriver", "Far bank"];
@@ -162,7 +186,7 @@
             document.head.append(sdk);
           });
         }
-        client ??= window.O4O2.connect(TASK_ID.trim() || { task: TASK });
+        client ??= window.O4O2.connect(TASK_ID.trim());
         const { outputText, neutralFallback } = await client.run(`${places[turn]}. ${choice.cue}`, {
           autoAuthorize: false, maxTokens: 240, signal
         });

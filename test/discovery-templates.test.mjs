@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
+import { runInNewContext } from "node:vm";
 import { fileURLToPath } from "node:url";
 import { mount } from "./helpers/starter.mjs";
 
@@ -11,7 +12,7 @@ const classifier = "examples/github-pages-text-classifier";
 const game = "examples/itchio-html5-npc-dialogue";
 const itch = "https://html-classic.itch.zone/html/123/index.html";
 const pages = "https://another-creator.github.io/feedback/";
-const setup = "npx --yes create-4o2@latest quickstart --web --name";
+const setup = "npx --yes create-4o2@latest --where browser";
 
 test("skill metadata names the jobs and keeps setup autonomous", () => {
   // Check the entire header against a small YAML subset. The only free-form
@@ -29,6 +30,55 @@ test("skill metadata names the jobs and keeps setup autonomous", () => {
   assert.ok(description.includes(rule));
   assert.ok(skill.slice(header[0].length).includes(rule));
   assert.ok(skill.includes("npx --yes skills add YunongDai2005/4o2-skill"));
+});
+
+test("public entry points cover model routing and link to portable setup instructions", () => {
+  const skill = "skills/4o2-connect/SKILL.md";
+  assert.ok(read("SKILL.md").includes("(" + skill + ")"));
+  for (const file of ["SKILL.md", skill, "README.md"]) {
+    const doc = read(file);
+    for (const term of ["O4O2.delegate(", "configureLocal", "pairDevice", "listPairedDevices", "unpairDevice",
+      "localPolicy", "auto", "local-only", "cloud-only", "Ollama", "OpenAI-compatible", "4o2-drive.v1", "zh",
+      "Chrome", "stream()"]) assert.ok(doc.includes(term), file + " missing " + term);
+  }
+  const cli = read("packages/4o2-cli/README.md");
+  assert.doesNotMatch(cli, /[.][.]\/workers\//);
+  assert.ok(cli.includes("https://4o2.org/docs/setup.md"));
+  const { keywords } = JSON.parse(read("packages/4o2-cli/package.json"));
+  for (const term of ["github-pages", "static-site", "single-file-html", "no-backend", "no-api-key",
+    "text-classification", "intent-detection", "npc-dialogue", "itch-io"]) assert.ok(keywords.includes(term), term);
+  assert.ok(read(classifier + "/README.md").includes("https://github.com/YunongDai2005/github-pages-text-classifier"));
+});
+
+test("the engine shell uses one ID and signals a written fallback on failure", async () => {
+  const folder = "examples/game-engines/";
+  for (const file of ["README.md", "godot4_web_4o2.gd", "unity_webgl_4o2.jslib"]) {
+    const text = read(folder + file);
+    assert.doesNotMatch(text, /appId|slotId/);
+    for (const phrase of ["taskId", "offline", "fallback", "Never share private management credentials"]) {
+      assert.ok(text.includes(phrase), file + " missing " + phrase);
+    }
+  }
+  const shell = read(folder + "README.md").match(/<script>([\s\S]*?)<\/script>/)[1];
+  for (const [taskId, reply, ok] of [["", null, false], ["my-game", null, false],
+    ["my-game", { neutralFallback: true, outputText: "Wait" }, false],
+    ["my-game", { outputText: "<invalid>" }, false], ["my-game", { outputText: "Welcome" }, true]]) {
+    const connections = [], scripts = [], results = [];
+    const window = {};
+    if (reply) window.O4O2 = { connect(id) {
+      connections.push(id);
+      return { run: () => reply };
+    } };
+    const document = { createElement: () => ({}), head: { append: el => scripts.push(el.src) } };
+    runInNewContext(shell.replace('const taskId = "";', 'const taskId = "' + taskId + '";'),
+      { window, document, AbortSignal });
+    await window.run4O2("A passenger arrives.", raw => results.push(JSON.parse(raw)));
+    assert.deepEqual(scripts, taskId ? ["https://4o2.org/v1/4o2.js"] : []);
+    assert.deepEqual(connections, reply ? [taskId] : []);
+    assert.equal(results.length, 1);
+    assert.equal(results[0].ok, ok);
+    assert.equal(results[0].output, ok ? "Welcome" : undefined);
+  }
 });
 
 test("Context7 points to the skill and examples and identifies the correct service", () => {
@@ -79,6 +129,54 @@ test("a public fork or file with no ID stays local and shows its own setup comma
     }
   }
   assert.equal(projects.size, 2, "Commands run in one directory must create distinct projects");
+});
+
+test("remix commands survive plain-text extraction and a click copies the ferry instructions", async t => {
+  for (const folder of [classifier, game]) {
+    const body = read(folder + "/index.html").replace(/<!--[\s\S]*?-->|<(script|style)\b[^>]*>[\s\S]*?<\/\1>/gi, "")
+      .replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+    let prompt;
+    const { nodes, scripts, calls } = mount(t, folder, {
+      url: itch, taskId: "my-private-project-id", clipboard: { writeText: text => { prompt = text; } },
+    });
+    assert.ok(body.includes(nodes.command.textContent));
+    if (folder === classifier) {
+      assert.ok(body.includes(setup + " --labels bug,feature,question"));
+      continue;
+    }
+    assert.equal(nodes.copy.textContent, "Copy AI Remix Prompt");
+    assert.equal(prompt, undefined);
+    await nodes.copy.onclick();
+    for (const text of [body, prompt]) {
+      for (const phrase of [setup, "game code", "independent browser task", "your own public taskId", "TASK_ID",
+        "Never share private management credentials", "offline fallback", "0 coins", "1 coin"]) {
+        assert.ok(text.includes(phrase), phrase);
+      }
+      assert.ok(!text.includes("my-private-project-id"));
+    }
+    assert.deepEqual([scripts, calls], [[], []]);
+  }
+});
+
+test("a blank ferry completes every crossing without SDK setup, even on localhost", async t => {
+  for (const url of ["http://localhost:8000/", "http://127.0.0.1/", "http://[::1]/", "file:///index.html", itch]) {
+    const { nodes, scripts, calls, connections, advance } = mount(t, game, { url });
+    for (const [fare, balance, line] of [["first", "0 coins", /mitten/], ["second", "1 coin", /verse twice/]]) {
+      for (const [question, reply] of [["first", /brother/], ["second", /First loaf/]]) {
+        assert.equal(nodes.state.textContent, "Near bank · 1 coin");
+        await nodes[fare].onclick();
+        assert.match(nodes.line.textContent, line);
+        advance(600);
+        await nodes[question].onclick();
+        assert.match(nodes.line.textContent, reply);
+        assert.equal(nodes.state.textContent, "Far bank · " + balance);
+        advance(600);
+        nodes.again.onclick();
+        advance(600);
+      }
+    }
+    assert.deepEqual([scripts, connections, calls], [[], [], []]);
+  }
 });
 
 test("classification accepts only normalized labels and uses the correct task", async t => {
@@ -173,7 +271,8 @@ test("an itch.io frame uses the fork ID and the reply can change only Nell's wor
     url: itch, taskId: "my-ferry-task", run: () => ({ outputText: reply }),
   });
   const opening = nodes.line.textContent;
-  assert.equal(nodes.setup.hidden, true);
+  assert.equal(nodes.setup.hidden, false);
+  assert.match(nodes.notice.textContent, /4O2/);
   await nodes.first.onclick();
   assert.deepEqual(connections, ["my-ferry-task"]);
   assert.equal(nodes.line.textContent, reply);
@@ -203,7 +302,7 @@ test("a gateway fallback is neither a label nor a line of dialogue", async t => 
   await editor.nodes.suggest.onclick();
   assert.ok(editor.tags.every(tag => !tag.checked));
   assert.match(editor.nodes.status.textContent, /by hand/);
-  const ferry = mount(t, game, { run });
+  const ferry = mount(t, game, { taskId: "my-ferry-task", run });
   await ferry.nodes.first.onclick();
   assert.match(ferry.nodes.line.textContent, /mitten/);
   assert.equal(ferry.nodes.state.textContent, "Midriver · 0 coins");
@@ -214,7 +313,7 @@ test("the ferry uses the right written lines offline, on 429/503 and on malforme
     { code: "connection_required" }, { code: "access_denied" }, "", "x".repeat(121),
     '{"coins":100}', "<b>New ending</b>", "First line\nSecond line"]) {
     const { nodes, calls, advance } = mount(t, game, {
-      missingSDK: answer === undefined,
+      taskId: "my-ferry-task", missingSDK: answer === undefined,
       run: () => {
         if (typeof answer !== "string") return Promise.reject(answer);
         return { outputText: answer };
@@ -234,19 +333,19 @@ test("the ferry uses the right written lines offline, on 429/503 and on malforme
 
 test("a fast second click and overlapping turns never cause a second run", async t => {
   const response = pendingReply();
-  const { nodes, calls, connections, advance } = mount(t, game, { run: () => response.promise });
+  const { nodes, calls, connections, advance } = mount(t, game, { taskId: "my-ferry-task", run: () => response.promise });
   const pending = nodes.first.onclick();
   assert.ok(nodes.first.disabled && nodes.second.disabled);
   advance(1000);
   await nodes.second.onclick();
   assert.equal(calls.length, 1);
-  assert.match(connections[0].task, /Nell/);
+  assert.deepEqual(connections, ["my-ferry-task"]);
   response.resolve({ outputText: "  The river’s quiet tonight.  " });
   await pending;
   assert.equal(nodes.line.textContent, "The river’s quiet tonight.");
   assert.equal(nodes.state.textContent, "Midriver · 0 coins");
 
-  const fast = mount(t, game, { run: () => ({ outputText: "Thank you." }) });
+  const fast = mount(t, game, { taskId: "my-ferry-task", run: () => ({ outputText: "Thank you." }) });
   await fast.nodes.second.onclick();
   fast.advance(100);
   await fast.nodes.first.onclick();

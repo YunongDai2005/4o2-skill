@@ -1,39 +1,35 @@
-# AI NPC dialogue in an itch.io HTML5 game without player API keys
+# The last ferry · NPC dialogue for itch.io HTML5
 
-In [The last ferry](index.html), Nell accepts a coin or a lullaby for the crossing. Ask her about the light or the bell as you land. Each choice has a written reply, so the story works even if the browser never loads the SDK.
+Start with the [standalone GitHub template](https://github.com/YunongDai2005/itchio-html5-npc-dialogue) or copy this example. Open [index.html](index.html) in a browser. Nell takes a coin or a lullaby for the crossing. Ask her about the light or the bell on the far bank. All the art, choices and written dialogue live in this one file. No build, backend, player API key or connection is required to play.
 
-## Play locally
+## Verify the offline game
 
-Open `index.html` to play with the written lines. For a live turn, run this inside the starter folder and open [the local game](http://127.0.0.1:8000/).
+Keep `const TASK_ID = "";` unchanged. Even on localhost the game makes **zero network requests** after the page loads.
+
+1. Disconnect and open the file. Pay one coin, ask about the light and check that Nell mentions her brother. You should reach **Far bank · 0 coins**.
+2. Choose **Cross again**. Sing a lullaby, ask about the bell and look for the first loaf of the morning. You should reach **Far bank · 1 coin**.
+3. Run `node --test test/discovery-templates.test.mjs` from the skill repository root with Node.js 20+. It checks all four combinations, replay, the visible instructions and the copy button without installing packages or contacting a service.
+
+## Make a new crossing
+
+Edit the `turns` array. Give each choice a button label (`action`), a fare (`cost`), a short observation for Nell (`cue`) and a handcrafted reply (`line`). JavaScript settles the fare and moves the boat before Nell speaks. For an AI-assisted edit, click **Copy AI Remix Prompt** and give your coding assistant the prompt and `index.html`. If an embed blocks clipboard access, copy the selected text manually.
+
+## Optional live dialogue
+
+For an independent remix, run this once in your new project directory. Adapt the task to your character. Use a different `--name` for another game in the same directory.
 
 ```sh
-python3 -m http.server 8000 --bind 127.0.0.1
+npx --yes create-4o2@latest --where browser --name last-ferry --task "Speak as Nell, a night ferry keeper. React to the given scene in one line of up to 120 characters. Dialogue only. Respect the stated outcome." --json
 ```
 
-The first choice on localhost lets the SDK set up a development task. Try both fares. Paying leaves you with zero coins. Singing lets you keep one. Nell can change her words, but the fare and destination come from JavaScript.
+Paste only your public `taskId` between the quotes in `TASK_ID`. Never reuse a demo ID or another creator’s allocation. Never share private management credentials, owner tokens, Run Keys or setup files in Git, prompts, screenshots or uploads.
 
-## Give your fork its own task
+Each choice can send the current location and a written cue to [4O2](https://4o2.org/) and a model provider. Keep private details out of the cues. Light interactive calls use the built-in shared tier. The game rejects malformed lines and uses the written reply on timeout, a neutral fallback, an unavailable SDK or a busy pool. [Privacy](https://4o2.org/privacy)
 
-Run this once in the new project, or have your coding agent do it. Setup needs no 4O2 account.
+## Publish on itch.io
 
-```sh
-npx --yes create-4o2@latest quickstart --web --name last-ferry --task "Speak as Nell, a night ferry keeper. React to the given scene in one line of up to 120 characters. Dialogue only. Respect the stated outcome." --json
-```
+1. From this folder, run `zip -j ../last-ferry.zip index.html ../../LICENSE` to create a fresh archive with `index.html` at the root. Keep the MIT notice with copies.
+2. Choose **HTML Game** in the [itch.io upload settings](https://itch.io/docs/creators/html5), upload the ZIP and enable browser play. Allow scrolling or fullscreen for the remix instructions.
+3. In the embedded preview, try both routes. If configured, verify a real reply with your own task. Block `https://4o2.org/v1/4o2.js`, reload and repeat both routes. The written dialogue should return with the same coin totals.
 
-Replace the empty string in `const TASK_ID = "";` with your public `taskId`. Keep owner credentials and private state files out of the game. If you forked a configured game, replace its ID so your players use your project's allocation.
-
-With a blank ID the game uses written dialogue everywhere except HTTP(S) on `localhost`, `127.0.0.1` and `[::1]`. This includes the shared itch.io frame at `https://html-classic.itch.zone`. The frame's hostname alone cannot identify the creator.
-
-## Upload to itch.io
-
-1. From this folder, run `zip ../last-ferry.zip index.html`. The ZIP opens directly to `index.html`. All art, styles and game logic are in that file.
-2. Choose **HTML Game** in the [itch.io upload settings](https://itch.io/docs/creators/html5). Upload the ZIP and enable browser play. Try a 660 × 540 embed or launch fullscreen.
-3. In the embedded preview, play through both turns. Then block the SDK in your browser, reload and repeat. You should land with the same number of coins.
-
-The game asks for one short line per choice. It sends only the current location and a written scene cue to [4O2](https://4o2.org/). Light tasks run without player keys or login popups. The gateway retains no prompts or replies. The model provider processes the cue under its own terms. [Privacy](https://4o2.org/privacy)
-
-Light interactive calls run on 4O2's built-in shared tier. A timeout, a busy pool (`429` or `503`) or a malformed reply uses the line for that exact choice. The page ignores overlapping clicks and never calls the model from a timer or render loop. **Cross again** resets the game locally.
-
-To write a new scene, edit the `turns` array. Keep the cost and other rules in the game, give Nell only what she can observe in `cue`, and write a `line` you would happily ship on its own.
-
-[Agent skill](../../skills/4o2-connect/SKILL.md) · [Godot and Unity bridges](../game-engines/README.md) · [MIT license](../../LICENSE)
+[Agent skill](https://github.com/YunongDai2005/4o2-skill/blob/main/skills/4o2-connect/SKILL.md) · [Godot and Unity bridges](https://github.com/YunongDai2005/4o2-skill/tree/main/examples/game-engines) · [MIT license](../../LICENSE)

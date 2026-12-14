@@ -41,8 +41,8 @@ const { outputText } = await app.run(input)
 ## Reference
 The HTTP response includes a public `taskId`, a ready-to-call example and a one-time private `ownerToken` for management. Only `where="server"` also returns a private `runKey` for inference. Keep both secrets out of source, prompts and logs.
 
-The explicit CLI form is `npx --yes create-4o2@latest quickstart --where server --task "Classify into one English label."`. The aliases `--service`, `--web` and `--public-keyless` select `server`, `browser` and `public-http` respectively. To install the standalone `4o2` CLI, run `curl -fsSL https://4o2.org/install.sh | sh`.
-Use `--name` for a separate project, `--labels bug,feature,question` to enforce canonical classification labels, `--base-url` for a custom origin, `--no-smoke` to skip the sample call or `--target-runtime node|python|openai|curl|roblox` for a server example. `4o2 init --service` aliases `4o2 quickstart --service`.
+The explicit CLI form is `npx --yes create-4o2@latest --where server --task "Classify into one English label."`. The aliases `--service`, `--web` and `--public-keyless` select `server`, `browser` and `public-http` respectively. To install the standalone `4o2` CLI, run `curl -fsSL https://4o2.org/install.sh | sh`.
+Use `--name` for a separate project, `--labels bug,feature,question` to enforce canonical classification labels, `--base-url` for a custom origin, `--no-smoke` to skip the sample call or `--call node|python|openai|curl|roblox` for a server example. `4o2 init --service` aliases `4o2 quickstart --service`.
 Run `4o2 doctor --app-id APP_ID --task-id TASK_ID --json` for the revision, matching keys, supply, quarantines, blockers and next command. Omit the IDs when one local project matches.
 Runnable starters include [Text classification on GitHub Pages](https://github.com/YunongDai2005/4o2-skill/tree/main/examples/github-pages-text-classifier), [NPC dialogue on itch.io](https://github.com/YunongDai2005/4o2-skill/tree/main/examples/itchio-html5-npc-dialogue) and the [Field Session & Take Reconciler](https://github.com/YunongDai2005/4o2-skill/tree/main/examples/local-first-delegation). Provision a fresh `taskId` for each remix that needs inference.
 
@@ -59,7 +59,7 @@ Runnable starters include [Text classification on GitHub Pages](https://github.c
 - **Delivery.** Chat `stream: true` returns SSE. Only then may you add `stream_options: {"include_usage":true}`. Default `streamProfile: "strict"` checks the full answer before sending chunks (`X-4O2-Delivery: buffered`). Only plain text dialogue may opt into `--stream-profile progressive_prefix`. JSON and schema tasks require strict delivery. Discard partial output on error or missing `[DONE]`. Use a stable `Idempotency-Key` for the same operation across retries.
 - **Task boundary.** Trigger one bounded task per event. Avoid unrestricted forwarding and unattended loops. Keep the input on failure. Stop automatic retries on 403 and review `GET /v1/dev/apps/:appId/immune` with the owner credential. For 503 check supply and offer a local fallback.
 
-**Roblox Luau** — Run `npx --yes create-4o2@latest quickstart --where server --target-runtime roblox --task "Classify into one English label."`. Enable HTTP in Studio and import the Run Key into a server secret named `FOUR_O_TWO_RUN` restricted to `4o2.org`.
+**Roblox Luau** — Run `npx --yes create-4o2@latest --where server --call roblox --task "Classify into one English label."`. Enable HTTP in Studio and import the Run Key into a server secret named `FOUR_O_TWO_RUN` restricted to `4o2.org`.
 ```lua
 local h = game:GetService("HttpService")
 local ok, answer = pcall(function()
@@ -71,9 +71,9 @@ if ok and answer then print(answer) else warn("4O2 unavailable") end
 
 ## Service boundary and legacy URL setup
 
-1. **Device & local fallback first.** Bundle fallback rules so your app stays playable offline. For public `t1-lite` text tasks, `localBrowserAi: true` lets the visitor's browser run its own local model with zero input upload and zero cloud cost, falling back to the cloud automatically when needed.
+1. **Offline play.** Bundle the rules, manual controls and written lines. For optional model assistance, [choose where inference runs](#local-models-and-paired-devices) before sending any input.
 2. **Built-in shared tier for small works.** Everyday interactive calls run out of the box so people can try what you share without an API-key prompt. 4O2 retains no prompts in the gateway and never trades user data for compute. Check [`GET /v1/pool/status`](https://4o2.org/v1/pool/status) for live routes and capacity.
-3. **Zero-lock-in escape hatch.** Keep your task instructions and [portable JSON saves](https://4o2.org/docs/portable-save.md). Run `npx --yes create-4o2@latest eject` or deploy [escape-hatch](https://github.com/YunongDai2005/4o2-skill/tree/main/escape-hatch) anytime to self-host the same `/v1/run` and `/v1/chat/completions` task contract on your own Cloudflare Worker or Node server with your own provider API key.
+3. **Self-hosting.** Keep task instructions and [portable saves](https://4o2.org/docs/portable-save.md). `npx --yes create-4o2@latest eject` supports buffered text, labels and basic JSON objects. Set fresh server secrets and change the server client's `base_url` to your host plus `/v1`. In a browser, load the new host's `/v1/4o2.js` and use `O4O2.connect({ taskId, baseUrl })` with its origin. The small client provides `connect` and `run`. Plan separate replacements for streaming, delegation, local models, device pairing and hosted saves. The [two-task example](https://github.com/YunongDai2005/4o2-skill/tree/main/escape-hatch) uses a backend proxy for browsers. Test with 4o2.org blocked.
 
 Use the [shared pool](https://4o2.org/pool) for bounded tasks tied to a specific interaction, such as a button press, a game turn, or an installation event. Public projects and live or physical art installations are welcome. Unattended bulk processing and autonomous coding loops fall outside that scope.
 
@@ -96,6 +96,58 @@ Use the [shared pool](https://4o2.org/pool) for bounded tasks tied to a specific
 3. Delegate only fresh phrasing, exceptions, mid-stream corrections, references or ambiguity that survives normalization. Create `O4O2.delegate({ client: taskId, evaluate, outbound, verify })` or `ai.delegate({ evaluate, outbound, verify })` once per decision. Feed edits to `step`. Return `resolved`, `insufficient` or `delegate` with evidence and a fallback. Limit each action to one bounded call. Default `latest` aborts pending work, so ignore `superseded` results. Use `discrete` for independent actions.
 4. The developer chooses `outbound`. Use `"none"` for offline work with bundled code, `outbound(evidence)` to select or redact (return `null` to defer), or `"allow"` (default) for approved text or `light_vision` messages. Verify references and permitted actions before accepting a proposal. Preserve the original on failure.
 5. Before handoff, [replay three groups](https://4o2.org/docs/open-use.md#delegate-one-decision) with approved fixtures. A change in gain, lighting or wording should yield the **same** result when irrelevant. A target change must yield a **different** result. Occluded or missing evidence must **defer** with 0 calls.
+
+### Local models and paired devices
+
+`outbound` decides what evidence reaches a client. `localPolicy` decides where that client runs inference. Pass the configured client to `O4O2.delegate({ client: ai, evaluate, outbound, verify })` or use `ai.delegate(...)` to retain its policy. `4o2 plan --local-only` and `--outbound` only plan permissions. They do not publish a task specification, install a model, pair a device or configure the browser.
+
+**Publish only with the owner's consent.** For a text-compatible `t1-lite` task, include `localBrowserAi: true` in an owner-authorized `POST /v1/dev/setup` or `POST /v1/dev/apps/:appId/slots`. A browser quickstart alone does not opt in. The following example body for the setup endpoint makes the instructions and labels public. Use only synthetic examples and keep secrets out of instructions and schemas.
+
+```json
+{"name":"Feedback","task":"Label one feedback note as bug, feature or question.","labels":["bug","feature","question"],"localBrowserAi":true,"localLanguages":["en","zh"]}
+```
+
+The SDK fetches `GET /v1/tasks/:taskId/local-spec?v=2` without the user's input. The response exposes the prompt, languages, token cap and output rules. It must match the task, have `validatorVersion: 2` and remain valid through completion (`expiresAt`, normally 15 minutes from issue). Label tasks require v2. The SDK normalizes labels and checks text, JSON objects or supported JSON schemas before returning a result. Missing, unsupported or expired specifications disable that local attempt.
+
+`localLanguages` defaults to `["en"]`. Supported declarations are `en`, `ja`, `es`, `de`, `fr` and `zh`. For Chinese (`zh`), choose a capable external local model. The Chrome `LanguageModel` adapter skips any declaration containing `zh` and skips Han-only input, even with `ja`. Other languages still require browser availability.
+
+**Choose one runtime.** Load `https://4o2.org/v1/4o2.js` and use the public task ID. Start the engine separately, substitute its installed model name and allow the app's actual origin in the engine and browser. Keep loopback services private. Use the SDK default below for Ollama or supply a per-client `local` override for another model.
+
+```js
+O4O2.configureLocal({ kind: "ollama", model: "qwen2.5:7b", localPolicy: "local-only" })
+const ai = O4O2.connect(taskId)
+const readiness = await ai.probeLocal()
+const result = await ai.run("Export leaves a blank page.")
+// Check result.source and result.outputLabel before updating the UI.
+```
+
+- **Ollama** defaults to `http://127.0.0.1:11434`. The SDK normally checks `/api/show` for a remote model before posting to `/api/chat`. Local-only enforces the check.
+- **OpenAI-compatible local server** — use `O4O2.connect(taskId, { local: { kind: "openai-compat", baseUrl: "http://127.0.0.1:8080", model: "my-model" }, localPolicy: "local-only" })`. Supply the server root. The SDK appends `/v1/chat/completions`. Verify that the process actually runs locally. A loopback address or model metadata cannot guarantee that it never forwards data. Never ship a provider key in HTML.
+- **Paired device** — use a trusted companion implementing `4o2-drive.v1` with a running model. A per-client runtime takes precedence over a configured default, then a paired device, then Chrome. For pairing, start without a direct runtime or clear the default with `O4O2.configureLocal({ localPolicy: "local-only" })`.
+
+```js
+// Pair once from a user action in a trusted app. Keep the code private.
+const device = O4O2.pairDevice(codeFromUser)
+const devices = O4O2.listPairedDevices() // summaries without tokens
+const pairedClient = O4O2.connect(taskId, { localPolicy: "local-only" })
+const reply = await pairedClient.run("How do I export?")
+// On a separate Forget action, remove just that pairing.
+function forgetDevice() { O4O2.unpairDevice(device.deviceId) }
+```
+
+Pairing credentials can persist in this origin's local storage. Avoid shared origins and untrusted scripts. Never put a pairing code or bundle into a URL, logs, prompts or a build. Forgetting a device removes the browser's pairing. Rotate leaked credentials at the companion. The SDK tries certificate-pinned WebTransport when available, then eligible HTTPS or loopback HTTP. A Drive server using an OpenAI-compatible backend requires explicit trust (`--trust-local-compat`) after verifying the engine.
+
+**Choose the policy before the first call.** A client's `localPolicy` overrides the configured default. For built-in adapters, pass one plain text input to `run()`. Explicit `messages`, `context`, `sharedContext`, `maxTokens` or streaming bypass the built-in local path. A custom `preferLocal` function has its own behavior.
+
+| `localPolicy` | `run()` | `stream()` (cloud-only) |
+| --- | --- | --- |
+| `auto` (default) | Tries eligible local execution. Missing support, timeout or invalid output can send the input to the cloud. | Cloud |
+| `local-only` | No cloud grant or inference. Handle `local_unavailable` or `invalid_local_output` with a bundled fallback. | Rejects with `local_unavailable` |
+| `cloud-only` | Skips local adapters and hooks. | Cloud |
+
+Explicit runtimes wait for the local attempt within its budget. With Chrome alone, `auto` may go straight to the cloud before the spec is cached. `local-only` can still fetch the SDK and public specification and contact the selected engine. For true offline startup, bundle the UI and rules and test with networking disabled.
+
+**Verify with a synthetic note.** `probeLocal()` checks eligibility and readiness without inference. Run the note and inspect `result.source` for `local-browser-ai`, `local-ollama`, `local-openai-compat`, `local-companion-wt` or `local-companion-https`. Local results use zero pool units. Stop the model and repeat under `local-only`. Confirm the draft survives and no cloud grant or inference request occurs. Mock the cloud fallback under `auto` and check that `cloud-only` skips the model.
 
 ## Legacy delivery targets
 
@@ -164,8 +216,6 @@ const res = await ai.run(input); // plain text, { messages }, or { stream: true 
    - **Hard-capped public trials:** Developers can enforce a fail-closed per-app spending/call cap via `PUT /v1/dev/apps/:appId/trial-cap` (`maxUnits`/`maxUsd`, `maxCalls`, `active`, `expiresAt`). Exhausted trials return silent non-retryable `429 trial_cap_exhausted` (`action: "fallback"`). Inspect non-sensitive status via `await ai.trialStatus()`. Guide: `https://4o2.org/docs/trial-cap.md`.
    - **Placement:** Put save/load controls at natural pauses: end credits (author credit first, then a quiet `AI supported by 4O2`), a save point, or settings. 4O2 renders no button of its own, so write labels in the host's voice.
 
-For a text-compatible `t1-lite` task whose instructions and schema may be public, set `localBrowserAi: true` in `POST /v1/dev/setup` or `POST /v1/dev/apps/:appId/slots`. `GET /v1/tasks/:taskId/local-spec` serves the opted-in version. `localLanguages` defaults to `["en"]` and accepts en, ja, es, de and fr. The same two-line integration uses Chrome `LanguageModel` for ready, validated single-turn runs and silently falls back to the 4O2 cloud pool. A local result has `source: "local-browser-ai"`, zero charged units and no inference POST. `await ai.probeLocal()` checks readiness without creating a session. Only opt in with the task owner’s consent to publish the instructions. Mock both execution paths in automated tests.
-
 ## Performance and testing
 
 SDK errors preserve `status` and `code`. Read `err.action` for the server’s action or the SDK hint (`retry`, `connect`, `fallback`, `fix_config`, `cancelled`). `err.retryable` is true for transient 429, 502, service outages and a model’s `400 output_schema` mismatch. Policy pauses, misconfiguration and invalid input are non-retryable. Keep the input and use a local result or offer a later retry.
@@ -182,6 +232,6 @@ Before handing over a build, open the actual file or hosted preview without the 
 - **Zero-retention privacy facts.** Gateway inference runs strictly in memory (zero prompt, completion, image, or IP storage; `store: false` sent to OpenAI and Gemini; per-app isolated `sub` with zero email). The only stored user data is what a person explicitly keeps (nickname, language, save), deleted when they disconnect the app. Users manage connections at `https://4o2.org/connections`.
 - **Mock 100% of automated test suites.** In Vitest, Jest, or Playwright tests, always mock the 4O2 transport locally. Never send automated headless browser loops against live `https://4o2.org` routes, which will trigger anti-abuse rate/crowd guards. Verify one silent run, one `connection_required` step-up, one `access_denied` cancel, and one `429` retry/fallback in your mocked suite.
 
-- **Creative-coding sketches (p5.js, OpenProcessing, Processing).** Call `ai.run()` from events such as `mousePressed`, `keyPressed`, or a finished capture, never inside `draw()`, which repeats every frame. A forked public sketch keeps using the original creator's app ID; per-app daily limits protect the shared pool, and the forker can register their own IDs anytime.
+- **Creative-coding sketches (p5.js, OpenProcessing, Processing).** Call `ai.run()` from events such as `mousePressed`, `keyPressed`, or a finished capture, never inside `draw()`, which repeats every frame. Give each published remix its own public task ID. Verify the local drawing still works when the SDK is blocked.
 
 References: [Complete recipes](https://4o2.org/llms-full.txt) · [Trial cap](https://4o2.org/docs/trial-cap.md) · [Portable save](https://4o2.org/docs/portable-save.md) · [Stateful apps & games](https://4o2.org/docs/stateful-apps.md) · [HTTP contract](https://4o2.org/docs/ai-guide.md) · [Branding](https://4o2.org/docs/connect.md) · [Live pool capacity](https://4o2.org/pool)

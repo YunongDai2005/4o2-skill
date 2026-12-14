@@ -1,3 +1,9 @@
+// See examples/game-engines/README.md for the HTML shell and browser setup.
+// Set one public taskId in the shell with O4O2.connect(taskId). Use your own task.
+// Never share private management credentials, owner tokens or Run Keys.
+// Test offline with a blank ID, then block the SDK and replay two choices.
+// On ok=false, show the written fallback for that choice and advance once.
+
 mergeInto(LibraryManager.library, {
   $O4O2Bridge: {
     completeFor: function (target) {
@@ -18,7 +24,7 @@ mergeInto(LibraryManager.library, {
   },
   O4O2_Run__deps: ["$O4O2Bridge"],
   O4O2_Run: function (targetPtr, questionPtr) {
-    O4O2Bridge.run(targetPtr, questionPtr, true);
+    O4O2Bridge.run(targetPtr, questionPtr, false);
   },
   O4O2_RunWithOptions__deps: ["$O4O2Bridge"],
   O4O2_RunWithOptions: function (targetPtr, questionPtr, autoAuthorize) {

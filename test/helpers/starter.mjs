@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { runInNewContext } from "node:vm";
 
 // Run the actual inline script. Only the DOM, the clock and the SDK are fakes.
-export function mount(t, folder, { url = "http://localhost:8000/", taskId = "", run, missingSDK = false, fetch, delegate } = {}) {
+export function mount(t, folder, { url = "http://localhost:8000/", taskId = "", run, missingSDK = false, fetch, delegate, clipboard } = {}) {
   const html = readFileSync(new URL("../../" + folder + "/index.html", import.meta.url), "utf8");
   const nodes = {};
   function element(tag) {
@@ -40,7 +40,7 @@ export function mount(t, folder, { url = "http://localhost:8000/", taskId = "", 
   let now = 0;
   const popup = () => popups.push(true);
   const browser = {
-    location: new URL(url), fetch, AbortSignal, performance: { now: () => now },
+    location: new URL(url), navigator: { clipboard }, fetch, AbortSignal, performance: { now: () => now },
     alert: popup, confirm: popup, prompt: popup, open: popup,
     document: {
       getElementById: id => nodes[id],
