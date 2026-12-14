@@ -67,7 +67,13 @@ Run both in your project. Once installed, both commands work offline. `blackout-
 
 The five MIT-licensed files in `./4o2-escape-hatch` include the prompts and exclude hosted credentials. Protect that directory. Select `--provider groq` (default), `openai`, `openrouter` or `custom`. Use `--out DIR` for another location or `--force` to replace generated files. Both commands support `--json`.
 
-Follow the generated README to set fresh keys and run `node server.mjs` or deploy a Worker. Keep your task IDs. Point the server SDK's `base_url` to the new host's `/v1`, or load its `/v1/4o2.js` and use `O4O2.connect({ taskId, baseUrl })`. A local copy of the full browser SDK uses `authOrigin: baseUrl`. The exported browser SDK supports only `connect` and `run` for buffered text, labels and basic JSON objects. Replace dependencies on streaming, delegation, device pairing, passkeys or cloud saves before switching hosts.
+Follow the generated README to set fresh keys and run `node server.mjs` or deploy a Worker. Keep your task IDs. Point the server SDK's `base_url` to the new host's `/v1`, or load its `/v1/4o2.js` and use `O4O2.connect({ taskId, baseUrl })`. A local copy of the full browser SDK uses `authOrigin: baseUrl`. The exported browser SDK supports only `connect` and `run` for buffered text, labels and basic JSON Schema tasks.
+
+Both routes validate the complete reply. A single Markdown JSON fence is allowed. Extra prose and schema mismatches return `502 invalid_output`. The portable subset checks types, required and extra properties, nested objects and arrays, `items`, `enum`, `const`, Unicode string lengths and patterns, inclusive and exclusive numeric bounds, and array and object sizes. Unsupported rules such as `$ref` or `oneOf` stop the export, including in optional branches.
+
+Set `maxInputBytes` (or `max_input_bytes`) on a task to limit the sum of UTF-8 message contents before the provider call. The default is 65,536 bytes. A hosted slot's `ext_json.max_input_bytes` maps to `maxMessageBytes` and counts the serialized messages array, including roles and escaping. Both limits apply if both are specified.
+
+Check `requiresWiring` in `eject --json` for platform features you must provide separately, including streaming, `delegate()`, device pairing, passkeys and cloud saves. The `taskWiring` map and affected entries in `tasks.json` identify declared dependencies. Also review your application code, especially for older quickstart records that contain only the prompt and labels.
 
 ## Plan a local-first tool
 

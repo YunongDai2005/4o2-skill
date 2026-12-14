@@ -1626,6 +1626,7 @@ async function quickstart() {
   // Key repair can resume a task without resending its instructions.
   const confirmed = { app_id: ctx.appId, slot_id: taskId, quickstart: mode, revision: app.revision,
     task: task?.trim() ?? ctx.state.task ?? (ctx.state.app_id ? undefined : defaultTask),
+    streamProfile: app.streamProfile ?? streamProfile ?? ctx.state.streamProfile,
     allowed_labels: ctx.clientLabelsOnly ? undefined : labels };
   // Record a new binding immediately. On resume, commit refreshed metadata
   // only after locating the existing secret or safely saving its replacement.
@@ -1695,6 +1696,211 @@ function projectTasks(manifest, ids) {
   });
 }
 
+// BEGIN portable-output
+// Embedded by sync-use-plan.mjs. The generated Worker also runs this function without imports.
+function portableOutput() {
+  const groundingKeys = ["x-4o2-grounding", "x-4o2-unique-by", "x-4o2-index-of", "x-4o2-max-input-lines"];
+  const sizes = ["minLength", "maxLength", "minItems", "maxItems", "minProperties", "maxProperties"];
+  const bounds = ["minimum", "maximum", "exclusiveMinimum", "exclusiveMaximum"];
+  const schemaKeys = new Set([...groundingKeys, ...sizes, ...bounds, "type", "properties", "required", "additionalProperties",
+    "enum", "items", "const", "pattern", "title", "description", "default", "examples", "$comment", "$schema"]);
+  function jsonEqual(a, b) {
+    if (a === b) return true;
+    if (!a || !b || typeof a !== "object" || typeof b !== "object" || Array.isArray(a) !== Array.isArray(b)) return false;
+    const keys = Object.keys(a);
+    return keys.length === Object.keys(b).length && keys.every(k => Object.hasOwn(b, k) && jsonEqual(a[k], b[k]));
+  }
+
+  // Check even optional branches before exporting a task or contacting a model.
+  function schemaIssue(schema, depth = 0) {
+    if (depth > 32) return "nesting depth";
+    if (typeof schema === "boolean") return;
+    if (!schema || Array.isArray(schema) || typeof schema !== "object") return "schema";
+    for (const k of Object.keys(schema)) if (!schemaKeys.has(k)) return k || "unknown keyword";
+    if (schema.$schema !== undefined && !["https://json-schema.org/draft/2020-12/schema",
+      "https://json-schema.org/draft/2019-09/schema", "http://json-schema.org/draft-07/schema#"].includes(schema.$schema)) return "$schema";
+    if (schema.type !== undefined) {
+      const types = Array.isArray(schema.type) ? schema.type : [schema.type];
+      if (!types.length || new Set(types).size !== types.length ||
+          !types.every(t => ["null", "boolean", "integer", "number", "string", "array", "object"].includes(t))) return "type";
+    }
+    const required = schema.required;
+    if (required !== undefined && (!Array.isArray(required) || new Set(required).size !== required.length ||
+        !required.every(k => typeof k === "string"))) return "required";
+    if (schema.enum !== undefined && (!Array.isArray(schema.enum) || !schema.enum.length)) return "enum";
+    for (const k of sizes) if (schema[k] !== undefined && (!Number.isSafeInteger(schema[k]) || schema[k] < 0)) return k;
+    for (const k of bounds) if (schema[k] !== undefined && !Number.isFinite(schema[k])) return k;
+    if (schema.pattern !== undefined) {
+      if (typeof schema.pattern !== "string") return "pattern";
+      try { new RegExp(schema.pattern, "u"); } catch { return "pattern"; }
+    }
+    const mode = schema["x-4o2-grounding"], key = schema["x-4o2-unique-by"];
+    if (mode !== undefined && mode !== "input_substring" && mode !== "input_casefold" ||
+        key !== undefined && (typeof key !== "string" || !key.length) ||
+        schema["x-4o2-index-of"] !== undefined && schema["x-4o2-index-of"] !== "input_lines" ||
+        schema["x-4o2-max-input-lines"] !== undefined && schema["x-4o2-max-input-lines"] !== true) return "grounding";
+    const props = schema.properties;
+    if (props !== undefined && (!props || Array.isArray(props) || typeof props !== "object")) return "properties";
+    const children = Object.values(props ?? {});
+    for (const k of ["items", "additionalProperties"]) if (schema[k] !== undefined) children.push(schema[k]);
+    for (const child of children) {
+      const issue = schemaIssue(child, depth + 1);
+      if (issue) return issue;
+    }
+  }
+
+  function localModelSchema(schema) {
+    if (typeof schema === "boolean") return schema;
+    const copy = { ...schema };
+    for (const key of groundingKeys) delete copy[key];
+    if (copy.properties) copy.properties = Object.fromEntries(Object.entries(copy.properties)
+      .map(([key, rule]) => [key, localModelSchema(rule)]));
+    if (copy.items) copy.items = localModelSchema(copy.items);
+    if (copy.additionalProperties) copy.additionalProperties = localModelSchema(copy.additionalProperties);
+    return copy;
+  }
+
+  const normalizeSpan = text => text.trim().replace(/\s+/gu, " ");
+  const foldCase = text => text.toLowerCase().replace(/[^\u0131]+/gu, part => part.toUpperCase());
+  function matchesSchema(schema, value, input) {
+    if (typeof schema === "boolean") return schema;
+    const type = value === null ? "null" : Array.isArray(value) ? "array" : typeof value;
+    const mode = schema["x-4o2-grounding"], key = schema["x-4o2-unique-by"];
+    if (mode) {
+      const span = type === "string" && normalizeSpan(value);
+      const folded = mode === "input_casefold";
+      const needle = folded && span ? foldCase(span) : span;
+      if (!needle || !(folded ? input.folded : input.text).some(part => part.includes(needle))) return false;
+    }
+    if (schema["x-4o2-index-of"] || schema["x-4o2-max-input-lines"]) {
+      if (!Number.isInteger(value) || value < 0 || value >= input.lines) return false;
+    }
+    if (key) {
+      if (type !== "array") return false;
+      const seen = new Set(), objects = [];
+      for (const row of value) {
+        if (!row || typeof row !== "object" || Array.isArray(row) || !Object.hasOwn(row, key)) return false;
+        const id = row[key];
+        if (id !== null && typeof id === "object") {
+          if (objects.some(previous => jsonEqual(previous, id))) return false;
+          objects.push(id);
+        } else {
+          if (seen.has(id)) return false;
+          seen.add(id);
+        }
+      }
+    }
+    if (schema.type !== undefined) {
+      const types = Array.isArray(schema.type) ? schema.type : [schema.type];
+      if (!types.includes(type) && !(types.includes("integer") && Number.isInteger(value))) return false;
+    }
+    if (schema.enum && !schema.enum.some(item => jsonEqual(item, value))) return false;
+    if (Object.hasOwn(schema, "const") && !jsonEqual(schema.const, value)) return false;
+    if (type === "string") {
+      const length = [...value].length;
+      return !(length < schema.minLength || length > schema.maxLength) &&
+        (schema.pattern === undefined || new RegExp(schema.pattern, "u").test(value));
+    }
+    if (type === "number") return Number.isFinite(value) && !(value < schema.minimum || value > schema.maximum ||
+      value <= schema.exclusiveMinimum || value >= schema.exclusiveMaximum);
+    if (type === "array") return !(value.length < schema.minItems || value.length > schema.maxItems) &&
+      (schema.items === undefined || value.every(item => matchesSchema(schema.items, item, input)));
+    if (type !== "object") return true;
+    if (schema.required?.some(key => !Object.hasOwn(value, key))) return false;
+    const keys = Object.keys(value);
+    if (keys.length < schema.minProperties || keys.length > schema.maxProperties) return false;
+    return keys.every(key => {
+      const rule = Object.hasOwn(schema.properties ?? {}, key) ? schema.properties[key] : schema.additionalProperties;
+      return rule === undefined || matchesSchema(rule, value[key], input);
+    });
+  }
+
+  // Keep these rules identical to gateway/output.ts, including literal dotted labels.
+  const lineBreak = /[\r\n\v\f\u0085\u2028\u2029]/u;
+  function normalizeLabel(raw, labels) {
+    let text = raw.trim();
+    if (!text || lineBreak.test(text)) return null;
+    if (labels.includes(text)) return text;
+    for (const wrapper of ['"', "'", "`", "**"]) {
+      if (text.startsWith(wrapper) && text.endsWith(wrapper)) {
+        text = text.slice(wrapper.length, -wrapper.length).trim();
+        break;
+      }
+    }
+    if (text.endsWith(".") && !labels.some(label => label.endsWith("."))) text = text.slice(0, -1);
+    if (labels.includes(text)) return text;
+    const lower = text.toLowerCase();
+    const matches = labels.filter(label => label.toLowerCase() === lower);
+    return matches.length === 1 ? matches[0] : null;
+  }
+
+  function cleanJson(rawText) {
+    const fence = /^```(?:json|application\/json)?[ \t]*\r?\n([\s\S]*?)\r?\n?```$/iu.exec(rawText.trim());
+    return fence ? fence[1].trim() : rawText;
+  }
+
+  function validateOutput({ kind, labels, schema }, rawText, input) {
+    if (typeof rawText !== "string" || !rawText.trim()) return null;
+    if (kind === "labels") {
+      const label = normalizeLabel(rawText, labels);
+      return label === null ? null : { outputText: label, outputLabel: label };
+    }
+    if (kind === "text") return { outputText: rawText };
+    const outputText = cleanJson(rawText);
+    try {
+      const outputJson = JSON.parse(outputText);
+      if (kind === "json_schema") {
+        const parts = typeof input === "string" ? [input] : input;
+        const text = parts.map(normalizeSpan);
+        const lines = parts.reduce((count, part) => {
+          const rows = part.split(/\r\n|[\r\n\u2028\u2029]/u);
+          return count + rows.length - Number(!rows.at(-1));
+        }, 0);
+        if (!matchesSchema(schema, outputJson, { text, folded: text.map(foldCase), lines })) return null;
+      }
+      return { outputText, outputJson };
+    } catch { return null; }
+  }
+
+  return { jsonEqual, lineBreak, schemaIssue, localModelSchema, normalizeLabel, cleanJson, validateOutput };
+}
+// END portable-output
+
+// Always disclose the platform boundary, even for older records that only
+// retained a prompt. Mark specific dependencies on the task when known.
+const wiringChecks = {
+  streaming: s => s.stream || s.streaming || (s.streamProfile ?? s.stream_profile) === 'progressive_prefix',
+  'delegate()': s => s.delegate || s.delegation,
+  'device pairing': s => s.devicePairing || s.companion || s['device-pairing'],
+  'cloud saves': s => s.cloudSaves || s.save || s.sync || s['cloud-saves'],
+  passkeys: s => s.assurance === 'passkey' || s.passkeys,
+  'local inference': s => s.localBrowserAi || s.localPolicy || s.local,
+  'vision input': s => s.modality === 'light_vision',
+  'hosted routing, quotas and safety checks': s => s.neutralFallback || s.policyMode || s.trialCap,
+};
+const requiresWiring = Object.keys(wiringChecks);
+
+function declaredWiring(...sources) {
+  const flags = sources.flatMap(s => [s, s.features, s.requires, s.requiresWiring]).filter(Boolean)
+    .map(s => Array.isArray(s) ? Object.fromEntries(s.map(name => [name, true])) : s);
+  return requiresWiring.filter(name => flags.some(s => s[name] || wiringChecks[name](s)));
+}
+
+function inputLimits(spec, ext) {
+  // Portable manifests budget the content. A hosted slot override budgets
+  // the serialized message array, including roles and JSON escaping.
+  const content = [spec.maxInputBytes, spec.max_input_bytes, spec.inputMaxBytes, spec.input_max_bytes]
+    .filter(value => value !== undefined);
+  const message = spec.maxMessageBytes ?? ext.max_input_bytes;
+  const valid = n => Number.isSafeInteger(n) && n >= 0 && n <= 2_000_000;
+  if (new Set(content).size > 1 || !content.every(valid) || (message !== undefined && !valid(message)) ||
+      (ext.max_input_bytes !== undefined && message !== ext.max_input_bytes)) {
+    throw problem('invalid_input_limit', 'Invalid or conflicting input limits in UTF-8 bytes.',
+      'Use one integer maxInputBytes between 0 and 2000000. A hosted ext_json.max_input_bytes limits the entire messages array.');
+  }
+  return { ...(content.length && { maxInputBytes: content[0] }), ...(message !== undefined && { maxMessageBytes: message }) };
+}
+
 async function exportTasks() {
   const manifest = await readJson('4o2.json') ?? {};
   const portable = manifest.target === 'file';
@@ -1749,18 +1955,38 @@ async function exportTasks() {
 
   const tasks = Object.create(null);
   const origins = new Set();
+  const { schemaIssue, jsonEqual } = portableOutput();
   for (const [id, spec] of candidates) {
     if (typeof id !== 'string' || !/^[\w-][\w.-]{0,127}$/.test(id) || id === '__proto__') {
       throw new Error('Use a task ID of 1–128 letters, digits, dots, dashes or underscores.');
     }
-    const labels = parseLabels(values.labels ?? spec.allowed_labels ?? spec.labels ?? undefined);
+    const ext = typeof spec.ext_json === 'string' ? JSON.parse(spec.ext_json) : spec.ext_json ?? {};
+    if (!record(ext)) throw new Error('Use an object for task ext_json.');
+    const lists = values.labels !== undefined ? [parseLabels(values.labels)] :
+      [spec.allowed_labels, spec.labels, ext.allowed_labels, spec.output?.labels].filter(v => v != null).map(parseLabels);
+    const labels = lists[0];
+    if (lists.some(list => !jsonEqual(list, labels)) || (spec.output?.kind === 'labels' && !labels)) {
+      throw new Error('Missing or conflicting label lists for task ' + id + '.');
+    }
     let prompt = values.task ?? taskPrompt(spec) ?? (values.labels !== undefined ? 'Classify the input.' : undefined);
     if (typeof prompt !== 'string' || !prompt.trim()) {
       throw problem('missing_prompt', 'No saved prompt for this task. An ID alone cannot restore its instructions.',
         'Run eject with --task "your original instructions" and --task-id ID or save the prompt in 4o2.json.');
     }
-    const schema = spec.schema ?? spec.outputSchema ?? spec.output_schema ?? spec.output_schema_json ??
-      (spec.modality === 'strict_json' ? {} : null);
+    const kind = spec.output?.kind;
+    if (kind !== undefined && !['text', 'labels', 'json_object', 'json_schema'].includes(kind)) {
+      throw new Error('Unsupported output kind for task ' + id + '.');
+    }
+    const schemas = [spec.schema, spec.outputSchema, spec.output_schema, spec.output_schema_json, spec.output?.schema]
+      .filter(v => v != null).map(v => typeof v === 'string' ? JSON.parse(v) : v);
+    const json = spec.modality === 'strict_json' || spec.outputMode === 'json' || spec.json || kind === 'json_object';
+    const schema = schemas[0] ?? (json ? { type: 'object' } : null);
+    const issue = schema && schemaIssue(schema);
+    if (issue || schemas.some(s => !record(s) || !jsonEqual(s, schema)) || (kind === 'json_schema' && !schemas.length)) {
+      const keyword = issue && /^[\w$-]{1,64}$/.test(issue) && !/token|4o2_run_|key/i.test(issue) ? ' (' + issue + ')' : '';
+      throw problem('unsupported_output_schema', 'Invalid, conflicting or unsupported JSON schema for task ' + id + keyword + '.',
+        'Use the portable schema subset or wire a separate validator before switching hosts.');
+    }
     const maxTokens = spec.max_tokens_cap ?? spec.max_output_tokens ?? spec.maxTokens ?? 512;
     if ((schema !== null && (!record(schema) || labels)) || !Number.isSafeInteger(maxTokens) || maxTokens < 1) {
       throw new Error('Use a positive token cap and either a JSON object schema or labels.');
@@ -1781,7 +2007,9 @@ async function exportTasks() {
       const previous = labelInstruction(spec.allowed_labels);
       if (prompt.endsWith(previous)) prompt = prompt.slice(0, -previous.length);
     }
-    tasks[id] = { systemPrompt: prompt, labels: labels ?? null, schema, maxTokens, allowPublicBrowser };
+    const wiring = declaredWiring(manifest, ext, spec);
+    tasks[id] = { systemPrompt: prompt, labels: labels ?? null, schema, maxTokens, allowPublicBrowser,
+      ...inputLimits(spec, ext), ...(wiring.length && { requiresWiring: wiring }) };
   }
   if (origins.size > 1) throw new Error('Choose one --origin or export separate tasks with --task-id.');
   const origin = [...origins][0] ?? '';
@@ -1824,7 +2052,18 @@ const { default: tasks } = await import('./tasks.json', { with: { type: 'json' }
 
 const ids = Object.keys(tasks);
 const encoder = new TextEncoder();
-const client = ${'`'}(${browserClient.toString()})();${'`'};
+const client = ${JSON.stringify('(' + browserClient.toString() + ')();')};
+const { schemaIssue, localModelSchema, validateOutput } = (${portableOutput.toString()})();
+const contracts = new Map();
+let requestLimit = 524288;
+for (const id of ids) {
+  const { labels, schema, maxInputBytes, maxMessageBytes } = tasks[id];
+  if (schema != null && schemaIssue(schema)) throw new Error('Invalid or unsupported output schema for ' + id);
+  const kind = labels ? 'labels' : schema ? 'json_schema' : 'text';
+  contracts.set(id, { kind, labels, schema });
+  // A single input byte can occupy six bytes when JSON escaped.
+  requestLimit = Math.max(requestLimit, 6 * (maxInputBytes ?? maxMessageBytes ?? 65536) + 16384);
+}
 
 // Compare fixed-length hashes in both the Workers and Node runtimes.
 async function authenticated(header, key) {
@@ -1835,37 +2074,21 @@ async function authenticated(header, key) {
   return new Uint8Array(a).reduce((diff, byte, i) => diff | (byte ^ expected[i]), 0) === 0;
 }
 
-// Bound the envelope too, allowing room for JSON escapes around a 64 KiB input.
-async function readJson(message) {
+async function readJson(message, limit = 524288) {
   const decoder = new TextDecoder();
   let text = '', size = 0;
   for await (const chunk of message.body) {
     size += chunk.byteLength;
-    if (size > 524288) throw new RangeError();
+    if (size > limit) throw new RangeError();
     text += decoder.decode(chunk, { stream: true });
   }
   return JSON.parse(text + decoder.decode());
 }
 
-function matchLabel(raw, labels) {
-  let text = raw.trim();
-  if (!text || /[\r\n\v\f\u0085\u2028\u2029]/u.test(text)) return;
-  if (labels.includes(text)) return text;
-  for (const wrapper of ['"', "'", '\x60', '**']) {
-    if (text.startsWith(wrapper) && text.endsWith(wrapper)) {
-      text = text.slice(wrapper.length, -wrapper.length).trim();
-      break;
-    }
-  }
-  if (text.endsWith('.') && !labels.some(label => label.endsWith('.'))) text = text.slice(0, -1);
-  if (labels.includes(text)) return text;
-  const matches = labels.filter(label => label.toLowerCase() === text.toLowerCase());
-  if (matches.length === 1) return matches[0];
-}
-
 export default {
   async fetch(request, env) {
     const start = Date.now(), path = new URL(request.url).pathname, method = request.method;
+    const chat = path === '/v1/chat/completions', grant = path === '/v1/oauth/device-grant';
     const origin = request.headers.get('Origin'), allowed = env.ALLOWED_ORIGIN ?? ${JSON.stringify(vars.ALLOWED_ORIGIN)};
     const browser = origin && (allowed === '*' || origin === allowed) && ids.some(id => tasks[id].allowPublicBrowser);
     const headers = new Headers({ Vary: 'Origin', 'Cache-Control': 'no-store' });
@@ -1873,7 +2096,8 @@ export default {
       headers.set('X-4O2-Timing-Ms', 'total=' + (Date.now() - start));
       return Response.json(data, { status, headers });
     };
-    const fail = (status, error) => reply({ error }, status);
+    const fail = (status, code) => reply({ error: chat
+      ? { code, message: code, type: status >= 500 ? 'server_error' : 'invalid_request_error' } : code }, status);
     if (browser) {
       headers.set('Access-Control-Allow-Origin', allowed);
       headers.set('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
@@ -1893,10 +2117,9 @@ export default {
       if (!visible.length) return fail(401, 'unauthorized');
       return reply({ object: 'list', data: visible.map(id => ({ id, object: 'model', created: 0, owned_by: 'self' })) });
     }
-    const chat = path === '/v1/chat/completions', grant = path === '/v1/oauth/device-grant';
     if (method !== 'POST' || !(chat || grant || path === '/v1/run')) return fail(404, 'not_found');
     let body;
-    try { body = await readJson(request); }
+    try { body = await readJson(request, requestLimit); }
     catch (error) { return error instanceof RangeError ? fail(413, 'input_too_large') : fail(400, 'invalid_json'); }
     const id = chat ? body?.model : body?.taskId ?? body?.slotId ?? body?.task_id ?? body?.slot_id;
     if (typeof id !== 'string' || !Object.hasOwn(tasks, id)) return fail(404, 'unknown_task');
@@ -1908,14 +2131,24 @@ export default {
         expires_in: 300, memory_only: true, scope: 'invoke' });
     } else if (!authorized) return fail(401, 'unauthorized');
 
+    if (body.stream !== undefined && typeof body.stream !== 'boolean') return fail(400, 'invalid_stream');
+    if (body.stream) return fail(400, 'streaming_not_supported');
+    if (body.json !== undefined && typeof body.json !== 'boolean') return fail(400, 'invalid_json_mode');
+    if (body.json && task.labels) return fail(400, 'invalid_json_mode');
+    if (body.input !== undefined && (chat || body.messages !== undefined)) return fail(400, 'invalid_input');
     const messages = body.messages ?? (!chat && [{ role: 'user', content: body.input }]);
-    if (body.stream || !Array.isArray(messages) || !messages.length ||
+    if (!Array.isArray(messages) || !messages.length ||
         messages.some(m => !['user', 'assistant'].includes(m?.role) || typeof m.content !== 'string')) {
       return fail(400, 'invalid_input');
     }
-    if (messages.reduce((n, m) => n + encoder.encode(m.content).length, 0) > 65536) return fail(413, 'input_too_large');
-    const limit = body.maxTokens ?? body.max_tokens ?? body.max_completion_tokens ?? task.maxTokens;
-    if (!Number.isSafeInteger(limit) || limit < 1) return fail(400, 'invalid_max_tokens');
+    if (task.maxMessageBytes !== undefined && encoder.encode(JSON.stringify(messages)).length > task.maxMessageBytes) {
+      return fail(400, 'input_budget');
+    }
+    const contentLimit = task.maxInputBytes ?? task.maxMessageBytes ?? 65536;
+    if (messages.reduce((n, m) => n + encoder.encode(m.content).length, 0) > contentLimit) return fail(413, 'input_too_large');
+    const limits = [body.maxTokens, body.max_tokens, body.max_completion_tokens].filter(n => n !== undefined);
+    const limit = limits.length ? limits[0] : task.maxTokens;
+    if (new Set(limits).size > 1 || !Number.isSafeInteger(limit) || limit < 1) return fail(400, 'invalid_max_tokens');
     const base = env.UPSTREAM_BASE_URL ?? ${JSON.stringify(vars.UPSTREAM_BASE_URL)};
     const model = env.UPSTREAM_MODEL ?? ${JSON.stringify(vars.UPSTREAM_MODEL)};
     if (!base || !model || !env.UPSTREAM_API_KEY) return fail(503, 'upstream_not_configured');
@@ -1924,7 +2157,8 @@ export default {
       const url = new URL(base.replace(/\/+$/, '') + '/chat/completions');
       if (/(^|\.)4o2\.org\.*$/i.test(url.hostname) || url.username || url.password) return fail(503, 'invalid_upstream');
       let content = task.systemPrompt;
-      if (task.schema) content += '\nReturn a JSON object matching ' + JSON.stringify(task.schema);
+      if (task.schema) content += '\nReturn JSON matching ' + JSON.stringify(localModelSchema(task.schema));
+      else if (body.json) content += '\nReturn only valid JSON.';
       if (task.labels && !task.labels.every(label => content.includes(label))) {
         content += '\nReturn exactly one label from ' + JSON.stringify(task.labels) + ' and nothing else.';
       }
@@ -1937,20 +2171,19 @@ export default {
       if (!response.ok) return fail(502, 'upstream_error');
       choice = (await readJson(response)).choices?.[0];
     } catch { return fail(502, 'upstream_error'); }
-    let outputText = choice?.message?.content;
-    if (typeof outputText !== 'string' || ['length', 'content_filter'].includes(choice.finish_reason)) return fail(502, 'invalid_output');
-    if (task.labels) outputText = matchLabel(outputText, task.labels);
-    if (!outputText) return fail(502, 'invalid_output');
-    let outputJson;
-    if (task.schema) {
-      try { outputJson = JSON.parse(outputText); } catch { return fail(502, 'invalid_output'); }
-      if (!outputJson || typeof outputJson !== 'object' || Array.isArray(outputJson)) return fail(502, 'invalid_output');
+    if (['length', 'max_tokens', 'max_output_tokens', 'model_context_window_exceeded', 'content_filter', 'safety',
+      'refusal', 'blocklist', 'prohibited_content', 'recitation', 'spii'].includes(String(choice?.finish_reason).toLowerCase())) {
+      return fail(502, 'invalid_output');
     }
+    const output = body.json && !task.schema ? { kind: 'json_object' } : contracts.get(id);
+    const answer = validateOutput(output, choice?.message?.content,
+      messages.filter(m => m.role === 'user').map(m => m.content));
+    if (!answer) return fail(502, 'invalid_output');
     const receiptId = crypto.randomUUID();
     headers.set('X-Receipt-Id', receiptId);
-    const result = { outputText, ...(task.labels && { outputLabel: outputText }), outputJson, receiptId };
+    const result = { ...answer, receiptId };
     return chat ? reply({ ...result, id: 'chatcmpl-' + receiptId, object: 'chat.completion', model: id,
-      created: Math.floor(start / 1000), choices: [{ index: 0, message: { role: 'assistant', content: outputText }, finish_reason: 'stop' }] })
+      created: Math.floor(start / 1000), choices: [{ index: 0, message: { role: 'assistant', content: answer.outputText }, finish_reason: 'stop' }] })
       : reply(result);
   },
 };
@@ -1986,6 +2219,19 @@ server.listen(Number(process.env.PORT ?? 8787), () => {
 const deploymentGuide = `# Self-hosted escape hatch
 
 Review \`tasks.json\` and keep its prompts private. All requests use your provider account.
+The browser client exposes only \`connect\` and buffered \`run\`. Both server routes validate whole answers,
+including fenced JSON, against the exported labels or schema. Per-task \`maxInputBytes\` limits the sum of
+UTF-8 message contents (default 65,536 bytes). A hosted \`maxMessageBytes\` limit counts the serialized
+message array instead. If both limits are present, both apply.
+
+## Before switching hosts
+
+You must wire these features separately if your app uses them: ${requiresWiring.join(', ')}.
+Check each task's \`requiresWiring\` list and review your app code as well. Older task records can omit features.
+The public device-grant endpoint only issues a browser nonce. It supplies no account identity or save access.
+
+## Deploy
+
 Set \`UPSTREAM_BASE_URL\` (including the API version) and \`UPSTREAM_MODEL\` for a custom provider.
 Choose a fresh random \`SELF_HOST_RUN_KEY\` for server tasks. Keep both keys on the server.
 For public tasks set \`ALLOWED_ORIGIN\` to your exact website origin. \`*\` allows any site.
@@ -2042,9 +2288,14 @@ async function eject() {
     else await writeFile(path, content, { flag: 'wx', mode });
   }
   const taskIds = Object.keys(tasks);
-  if (values.json) return printJson({ ok: true, out, provider, taskIds, origin, files: Object.keys(files) });
+  const taskWiring = Object.fromEntries(taskIds.filter(id => tasks[id].requiresWiring).map(id => [id, tasks[id].requiresWiring]));
+  if (values.json) return printJson({ ok: true, out, provider, taskIds, origin, files: Object.keys(files),
+    delivery: 'buffered', requiresWiring, taskWiring });
   console.log('Exported ' + taskIds.length + ' task(s) for ' + provider + ' to ' + out +
-    (origin ? '\nPublic browser origin: ' + origin : '') + '\nFollow README.md to set fresh keys and deploy.');
+    (origin ? '\nPublic browser origin: ' + origin : '') +
+    '\nBuffered calls only. Wire these features separately if used: ' + requiresWiring.join(', ') + '.' +
+    Object.entries(taskWiring).map(([id, features]) => '\n  ' + id + ' requires ' + features.join(', ')).join('') +
+    '\nFollow README.md to set fresh keys and deploy.');
 }
 
 // A static hint, never a claim that an arbitrary application's fallback runs.
@@ -2158,7 +2409,7 @@ async function blackoutCheck() {
 async function main() {
   const parsed = parseArgs({ args, options, allowPositionals: true });
   values = parsed.values;
-  if (values.version) return console.log('0.2.5');
+  if (values.version) return console.log('0.2.6');
   if (command === 'eject' || command === 'blackout-check') {
     if (values.help) return console.log(usage);
     const allowed = command === 'eject'
