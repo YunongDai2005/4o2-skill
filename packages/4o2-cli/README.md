@@ -36,7 +36,7 @@ Server and public HTTP setup send one sample call with “Meeting at eight.” a
 
 ## Standalone games and workload connectors
 
-Use `--trust-mode open-horizon` for OH/1 or `--trust-mode classic` for existing tasks during quickstart, setup or sync. Omit the flag to leave the server default unchanged. For a standalone game, ship the public task ID and SDK. The player's runtime needs WebCrypto and fetch. No browser or developer server is required.
+New tasks accept code, shaders, audio envelopes and multi-turn messages without extra flags. Setup and sync preserve each existing task’s published settings. For a standalone game, ship the public task ID and SDK. The player's runtime needs WebCrypto and fetch. No browser or developer server is required.
 
 ```js
 const ai = O4O2.connect(taskId, { keyStore: { get: k => vault.get(k), set: (k, v) => vault.set(k, v) } });

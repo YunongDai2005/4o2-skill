@@ -47,7 +47,6 @@ const usage = 'npx --yes create-4o2@latest --task "Return one English label."\n'
   '4o2 quickstart (--service | --web | --public-keyless) [--task TEXT] [--name NAME] [--json] [--no-smoke]\n' +
   '  [--target-runtime roblox|node|python|openai|curl] [--stream-profile strict|progressive_prefix] [--base-url ORIGIN]\n' +
   '4o2 init --service  (alias for quickstart --service)\n' +
-  'Task setup and sync: [--trust-mode open-horizon|classic]\n' +
   '4o2 doctor [--app-id ID] [--task-id ID] [--state FILE] [--runtime-origin ORIGIN|null] [--assurance device|passkey] [--json]\n' +
   '4o2 eject [--out ./4o2-escape-hatch] [--task TEXT] [--task-id ID] [--labels a,b,c] [--origin ORIGIN]\n' +
   '  [--provider groq|openai|openrouter|custom] [--state FILE] [--force] [--json]\n' +
@@ -534,10 +533,10 @@ function taskEntries(manifest) {
     const schema = spec.schema === undefined ? spec.output_schema : spec.schema;
     const modality = spec.modality ?? (schema === undefined ? 'text' : 'strict_json');
     const capability_tier = spec.tier ?? spec.capability_tier ?? 't1-lite';
-    const max_tokens_cap = spec.max_output_tokens ?? spec.max_tokens_cap ?? 1024;
+    const max_tokens_cap = spec.max_output_tokens ?? spec.max_tokens_cap;
     if (typeof system_prompt !== 'string' || !system_prompt.trim() ||
         !['text', 'strict_json', 'light_vision'].includes(modality) || !['t1-lite', 't2-core', 't3-deep'].includes(capability_tier) ||
-        !Number.isSafeInteger(max_tokens_cap) || max_tokens_cap < 1 || (schema !== undefined && !record(schema))) {
+        (max_tokens_cap !== undefined && (!Number.isSafeInteger(max_tokens_cap) || max_tokens_cap < 1)) || (schema !== undefined && !record(schema))) {
       throw new Error('Check the prompt, modality, tier, schema and token cap for task ' + alias + '.');
     }
     return [alias, { system_prompt, modality, capability_tier, max_tokens_cap, ...(schema && { output_schema_json: schema }) }];
@@ -603,6 +602,9 @@ async function sync(ctx, input, manifest, entries) {
     // that capability unless the author explicitly requests another format.
     if (!starter && !manifest.tasks && !manifest.modality && !fields.output_schema_json &&
         current?.modality === 'light_vision') fields.modality = current.modality;
+    // An omitted cap inherits the published contract. On creation the server
+    // chooses the cap alongside the task defaults.
+    fields.max_tokens_cap ??= current?.max_tokens_cap;
     const contract = slotContract(fields);
     if (current && !starter && slotContract(current) !== contract) {
       creationKey = creationId(ctx, ['release', alias, contract]);
@@ -807,7 +809,7 @@ try{
 
 async function preview(args) {
   const creating = command === 'preview';
-  const allowed = ['server','json',...(creating ? ['task','calls','minutes'] : [])];
+  const allowed = ['server','json',...(creating ? ['task','calls','minutes','trust-mode'] : [])];
   if (Object.keys(values).some(k => !allowed.includes(k)) || (creating ? args.length : args.length !== 1 || !validId(args[0]))) {
     throw new Error('Use preview --task TEXT --calls N --minutes N, preview-status ID or preview-stop ID.');
   }
@@ -830,7 +832,7 @@ async function preview(args) {
   const state = {version:1,server,owner_token:credential};
   const ctx = {server,state};
   const expiresAt = Date.now() + minutes*60000;
-  const result = await request(ctx,route,'POST',{version:1,task:values.task,maxCalls,expiresAt});
+  const result = await request(ctx,route,'POST',{version:1,task:values.task,maxCalls,expiresAt,trustMode:values['trust-mode']});
   const id = result.previewId;
   if (!validId(id)) throw new Error('Missing preview ID.');
   const invitations = join(configDir,'invitations');
@@ -861,7 +863,7 @@ function manifestNeeds(manifest) {
 // This branch runs before project defaults, owner lookup and network setup.
 // Inputs describe needs, not product categories. Never print the manifest.
 async function plan() {
-  if (Object.keys(values).some(k => !['json','config','url','callback','target','task','need','provides','local-only','allow-online','has-local','outbound'].includes(k))) {
+  if (Object.keys(values).some(k => !['json','config','url','callback','target','task','need','provides','local-only','allow-online','has-local','outbound','trust-mode'].includes(k))) {
     throw new Error('Plan accepts only public settings and local constraints.');
   }
   const { outbound } = values;
@@ -896,7 +898,7 @@ async function plan() {
   }
   const provides = (values.provides ?? '').split(',').map(s=>s.trim()).filter(Boolean);
   if (values['has-local']) provides.push('execute');
-  return report(planUse({ target, requires: needs, provides, version: publicConfig.version,
+  return report(planUse({ target, requires: needs, provides, version: publicConfig.version, trustMode: values['trust-mode'],
     localOnly: localOnly || publicConfig.localOnly, allowOnline: values['allow-online'] }));
 }
 
@@ -906,14 +908,17 @@ async function plan() {
 function planUse(spec = {}) {
   const { requires, provides = [], execute, handlers = {}, namespace, invitation,
     appId, taskId, allowOnline, localOnly, version = 1 } = spec;
+  const trustMode = spec.trustMode ?? spec.trust_mode ?? 'open-horizon';
   const builtin = ['draft','portable-save','execute','sync','preview'];
   const valid = k => typeof k === 'string' && /^[a-z][a-z0-9._-]{0,79}$/.test(k);
   const target = spec.target ?? (taskId || appId ? 'bound' : 'unknown');
   const result = (decision, reason, needs = []) => ({
-    version: 1, decision, reason, target, verified: false, network: false, writes: false, needs,
+    version: 1, decision, reason, target, trustMode, verified: false, network: false, writes: false, needs,
   });
   if (version !== 1) return result('unsupported','unsupported_version');
-  if (![localOnly,allowOnline].every(v => v === undefined || typeof v === 'boolean') ||
+  if (!['classic', 'open-horizon'].includes(trustMode) ||
+      [spec.trustMode, spec.trust_mode].some(mode => mode !== undefined && mode !== trustMode) ||
+      ![localOnly,allowOnline].every(v => v === undefined || typeof v === 'boolean') ||
       (localOnly && allowOnline) || (execute !== undefined && typeof execute !== 'function') ||
       (namespace !== undefined && (typeof namespace !== 'string' || !/^[a-zA-Z0-9_.-]{1,96}$/.test(namespace))) ||
       (requires !== undefined && (!Array.isArray(requires) || !requires.every(valid))) ||
@@ -1051,7 +1056,7 @@ function remedy(code, ctx) {
     case 'invalid_output': return ctx.state.allowed_labels
       ? 'Require one of the allowed labels in its exact case, with no extra text. Ambiguous capitalization cannot select a label.'
       : 'Check the expected output format in the task instructions.';
-    case 'invalid_slot_prompt': return taskHelp;
+    case 'invalid_slot_prompt': return taskHelp();
     case 'invalid_task_contract': case 'pass_through_task_rejected':
       return 'Describe one bounded task, for example --task "Summarize one note."';
     case 'run_key_required': case 'slot_denied': case 'policy_changed':
@@ -1373,8 +1378,8 @@ function parseLabels(value) {
 }
 
 const labelInstruction = labels => '\nReturn exactly one label from ' + JSON.stringify(labels) + ' and nothing else.';
-const taskHelp = 'Use --task with one bounded instruction, e.g. --task "Summarize one note." ' +
-  'Shared tasks need 4 non-whitespace characters if they contain CJK text, 8 otherwise. Maximum 4096 characters.';
+const taskHelp = () => 'Use --task with one bounded instruction, e.g. --task "Summarize one note." Maximum 4096 characters.' +
+  (values['trust-mode'] === 'classic' ? ' Shared tasks need 4 non-whitespace characters if they contain CJK text, 8 otherwise.' : '');
 
 function labelTask(instruction, labels) {
   if (!labels) return instruction;
@@ -1563,7 +1568,7 @@ async function quickstart() {
   if (requestedLabels && streamProfile) streamProfile = 'strict';
   const name = (values.name ?? (legacy ? basename(process.cwd()) || 'My App' : taskName(task))).trim().slice(0, 128);
   if (!name) throw problem('invalid_name', 'Empty project name.', 'Use --name with a non-empty project name.');
-  if (task !== undefined && (!task.trim() || task.length > 4096)) throw problem('invalid_slot_prompt', 'Invalid task.', taskHelp);
+  if (task !== undefined && (!task.trim() || task.length > 4096)) throw problem('invalid_slot_prompt', 'Invalid task.', taskHelp());
   const ctx = await quickContext(mode, name, !legacy && values.name === undefined ? task : undefined, requestedLabels);
   const accessMode = service ? 'service_only' : 'public_task';
   const first = !legacy && !ctx.appId && !ctx.state.pending_mint;
@@ -2413,7 +2418,7 @@ async function blackoutCheck() {
 async function main() {
   const parsed = parseArgs({ args, options, allowPositionals: true });
   values = parsed.values;
-  if (values.version) return console.log('0.2.6');
+  if (values.version) return console.log('0.2.7');
   if (values['trust-mode'] !== undefined && !['open-horizon', 'classic'].includes(values['trust-mode'])) {
     throw new Error('Use --trust-mode open-horizon or --trust-mode classic.');
   }

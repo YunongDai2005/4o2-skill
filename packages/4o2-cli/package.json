@@ -1,6 +1,6 @@
 {
   "name": "create-4o2",
-  "version": "0.2.7",
+  "version": "0.2.8",
   "description": "Add AI to static sites and games without asking visitors for API keys. Connect servers, bots and OpenAI SDKs with private Run Keys.",
   "homepage": "https://4o2.org",
   "repository": {
