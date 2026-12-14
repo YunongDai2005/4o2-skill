@@ -34,6 +34,17 @@ For a bound website, try `4o2 doctor --runtime-origin https://user.github.io/rep
 
 Server and public HTTP setup send one sample call with “Meeting at eight.” and show timing when available. Use `--no-smoke` to skip it. For agents, `--json` suppresses prompts and returns IDs, file references, the snippet and the sample result without printing secrets. `quickstart --service`, `quickstart --web`, `quickstart --public-keyless`, `init --service` and `--target-runtime` still work.
 
+## Standalone games and workload connectors
+
+Use `--trust-mode open-horizon` for OH/1 or `--trust-mode classic` for existing tasks during quickstart, setup or sync. Omit the flag to leave the server default unchanged. For a standalone game, ship the public task ID and SDK. The player's runtime needs WebCrypto and fetch. No browser or developer server is required.
+
+```js
+const ai = O4O2.connect(taskId, { keyStore: { get: k => vault.get(k), set: (k, v) => vault.set(k, v) } });
+for await (const text of ai.stream("Give me a hint")) show(text);
+```
+
+Use a private per-player vault that stores JSON objects. Node can instead pass `{ keyFile: "/private/player/4o2.json" }` (alias `storagePath`, POSIX mode `0600`). The file contains the private stamp and cached grants. Without storage the standalone stamp lives in memory. Pass an optional host-issued `seatTicket` at connect time or per call. Keep workload connector credentials and developer keys on the trusted host, outside the game. Breaking the loop cancels generation. For raw SSE use `await ai.stream(input)` and consume the returned Response.
+
 ## Windows PowerShell
 
 ```powershell

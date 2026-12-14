@@ -19,7 +19,7 @@ const options = {
   name: string, url: string, callback: string, target: string, task: string, server: string, state: string, out: string,
   fork: flag, help: flag, 'no-localhost': flag, json: flag, yes: { ...flag, short: 'y' }, config: string, 'no-out': flag,
   input: string, 'input-file': string, expected: string, save: flag, 'disallow-localhost': flag,
-  'runtime-origin': string, assurance: string,
+  'runtime-origin': string, assurance: string, 'trust-mode': string,
   need: string, provides: string, 'has-local': flag, 'local-only': flag, 'allow-online': flag, outbound: string,
   minutes: string, calls: string, 'save-only': flag,
   where: string, call: string, service: flag, web: flag, 'public-keyless': flag, 'target-runtime': string, 'stream-profile': string,
@@ -47,6 +47,7 @@ const usage = 'npx --yes create-4o2@latest --task "Return one English label."\n'
   '4o2 quickstart (--service | --web | --public-keyless) [--task TEXT] [--name NAME] [--json] [--no-smoke]\n' +
   '  [--target-runtime roblox|node|python|openai|curl] [--stream-profile strict|progressive_prefix] [--base-url ORIGIN]\n' +
   '4o2 init --service  (alias for quickstart --service)\n' +
+  'Task setup and sync: [--trust-mode open-horizon|classic]\n' +
   '4o2 doctor [--app-id ID] [--task-id ID] [--state FILE] [--runtime-origin ORIGIN|null] [--assurance device|passkey] [--json]\n' +
   '4o2 eject [--out ./4o2-escape-hatch] [--task TEXT] [--task-id ID] [--labels a,b,c] [--origin ORIGIN]\n' +
   '  [--provider groq|openai|openrouter|custom] [--state FILE] [--force] [--json]\n' +
@@ -451,7 +452,7 @@ async function setupApp(ctx, input, task, saveOnly = false) {
   const target = input.target === 'file' ? {} : input.callback
     ? { platform: 'native', redirect_uri: callback } : { url: itchGame(ctx.target) ?? input.url.split(/[?#]/, 1)[0], allow_localhost: allow };
   const app = await request(ctx, '/v1/dev/setup', 'POST', { name: input.name, ...target,
-    ...(saveOnly ? { mode: 'save-only' } : task && { task }), ...(id && { app_id: id }) });
+    ...(saveOnly ? { mode: 'save-only' } : { task: task || undefined, trust_mode: values['trust-mode'] }), ...(id && { app_id: id }) });
   if (id && app.app_id !== id) throw mismatch(id);
   if (input.target === 'file' && app.open_origin !== true) throw new Error('Setup did not confirm an any-origin task for file delivery.');
   if (!legacy && (!validId(app.app_id) || (!validId(app.slot_id) && !(saveOnly && app.slot_id === null)))) {
@@ -618,11 +619,14 @@ async function sync(ctx, input, manifest, entries) {
       }
     }
     requireActive(current);
-    if (current && current.system_prompt === fields.system_prompt && slotContract(current) === contract) {
+    const trust = values['trust-mode'];
+    if (current && current.system_prompt === fields.system_prompt && slotContract(current) === contract &&
+        (trust === undefined || (current.trust_mode ?? current.trustMode) === trust)) {
       id = current.slot_id;
       unchanged.push(alias);
     } else {
-      const slot = await request(ctx, route, 'POST', { ...fields, ...(current && { slot_id: current.slot_id, expected_version: current.version }) },
+      const slot = await request(ctx, route, 'POST', { ...fields, trust_mode: trust,
+        ...(current && { slot_id: current.slot_id, expected_version: current.version }) },
         current ? {} : { 'Idempotency-Key': creationKey });
       if (!validId(slot.slot_id)) throw new Error('The server returned an invalid slot ID.');
       id = slot.slot_id;
@@ -957,7 +961,7 @@ const whereAliases = new Map([
   ['web', 'browser'], ['html', 'browser'], ['client', 'browser'],
 ]);
 const modes = Object.values(locations);
-const quickOptions = [...modes, 'where', 'call', 'target-runtime', 'stream-profile', 'no-smoke', 'name', 'task', 'labels'];
+const quickOptions = [...modes, 'where', 'call', 'target-runtime', 'stream-profile', 'trust-mode', 'no-smoke', 'name', 'task', 'labels'];
 const doctorOptions = ['app-id', 'task-id', 'runtime-origin', 'assurance'];
 const note = 'Meeting at eight.';
 
@@ -1569,7 +1573,7 @@ async function quickstart() {
     // the next invocation reconciles the owned task instead of minting twice.
     if (service) await saveState(ctx, { pending_mint: 'quickstart' });
     try {
-      app = await request(ctx, '/v1/dev/quickstart', 'POST', { task, where, call: runtime, labels: requestedLabels,
+      app = await request(ctx, '/v1/dev/quickstart', 'POST', { task, where, call: runtime, labels: requestedLabels, trustMode: values['trust-mode'],
         ...(values.name !== undefined && { name }), ...(streamProfile && { stream: streamProfile === 'progressive_prefix' }) });
     } catch (error) {
       // A rejection is definitive. Leave the marker intact for an ambiguous
@@ -1588,7 +1592,7 @@ async function quickstart() {
     const resume = profile => request(ctx, '/v1/dev/apps/setup', 'POST', {
       name: values.name === undefined && ctx.state.name || name, accessMode, policyMode: 'abundance',
       task: task ?? (ctx.appId ? undefined : defaultTask), streamProfile: profile, app_id: ctx.appId,
-      slot_id: ctx.taskId, labels: requestedLabels,
+      slot_id: ctx.taskId, labels: requestedLabels, trustMode: values['trust-mode'],
       ...(anonymous && { publicKeyless: { enabled: true } }),
     });
     let profile = streamProfile;
@@ -2410,6 +2414,9 @@ async function main() {
   const parsed = parseArgs({ args, options, allowPositionals: true });
   values = parsed.values;
   if (values.version) return console.log('0.2.6');
+  if (values['trust-mode'] !== undefined && !['open-horizon', 'classic'].includes(values['trust-mode'])) {
+    throw new Error('Use --trust-mode open-horizon or --trust-mode classic.');
+  }
   if (command === 'eject' || command === 'blackout-check') {
     if (values.help) return console.log(usage);
     const allowed = command === 'eject'
