@@ -43,4 +43,14 @@ A 409 can mean an operation was already admitted. A 429 means capacity is unavai
 
 For a trusted device, use `4o2-drive pair` and keep the private code in memory. Import `drive` and `hybrid` from https://4o2.org/drive.mjs. Run `await hybrid(drive(code), task, input)`. The default uses loopback HTTP. Choose `drive(code, "wt")` for the paired WebTransport listener. A second attempt in the shared pool requires the user’s permission for that text turn and `{ allowCloud: true }`. Leave it off for confidential input. Never replay a binary action this way.
 
+## Optional modules
+
+Load only the module your tool needs. Ordinary calls work without these.
+
+- https://4o2.org/zerosum.mjs gives guests a local byte classifier with `guest(prototypes)`. For prepaid swaps, use `match`, `book` and a single-use `bind` in a trusted host.
+- https://4o2.org/prefix.mjs schedules stream acknowledgements with `compile`. Use `bind` with a fresh operation and both Ed25519 keys to verify 165-byte receipts.
+- https://4o2.org/q1.mjs checks overlapping witness groups. Pin the operator policy with `pin`, reserve `initial` exposure and use signed stops with `residual`.
+
+Keep paid state in one transactional store. Never copy a live balance, reuse an operation or treat a missing stop as permission to release funds. See https://4o2.org/docs#settlement.
+
 Keep a local copy of the client or replace the call with your own function. The gateway stores accounting metadata. Providers apply their own retention rules. See https://4o2.org/privacy and https://4o2.org/docs. Contact contact@4o2.org.

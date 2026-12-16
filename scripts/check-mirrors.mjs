@@ -25,7 +25,7 @@ export function mirrorDifferences(main = companion()) {
   for (const doc of ['SKILL.md', 'skills/4o2-connect/SKILL.md']) compare(doc, pub + '.well-known/skills/4o2-connect/SKILL.md');
   compare('tools/setup.mjs', pub + 'tools/setup.mjs');
   compare('dist/midnight-ferry.zip');
-  for (const file of ['4o2.js', '4o2.mjs', 'bytes.mjs', 'drive.mjs']) compare('sdk/' + file, pub + file);
+  for (const file of ['4o2.js', '4o2.mjs', 'bytes.mjs', 'drive.mjs', 'zerosum.mjs', 'prefix.mjs', 'q1.mjs']) compare('sdk/' + file, pub + file);
   for (const [example, asset] of Object.entries({
     '00-five-line-quickstart.html': 'notes.html', 'github-pages-text-classifier/index.html': 'feedback.html',
     'local-first-delegation/index.html': 'takes.html', 'itchio-html5-npc-dialogue/index.html': 'games/midnight-ferry/index.html'

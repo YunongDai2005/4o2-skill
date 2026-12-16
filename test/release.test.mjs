@@ -101,3 +101,18 @@ test('sketch checks live drawing fields and handles an invalid or offline reply'
   assert.match((await bridge(3)).status, /Offline/);
   assert.equal(calls.length, 2);
 });
+
+test('optional imports run separately from the text client', async () => {
+  const { guest } = await import('../sdk/zerosum.mjs');
+  const { compile } = await import('../sdk/prefix.mjs');
+  const { executor, initial, residual, size } = await import('../sdk/q1.mjs');
+  for (const name of ['zerosum', 'prefix', 'q1'])
+    assert.ok(read('SKILL.md').includes('https://4o2.org/' + name + '.mjs'));
+  const local = guest([Uint8Array.of(0), Uint8Array.of(255)]);
+  assert.deepEqual(await local.run(Uint8Array.of(231)), { source: 'local', output: Uint8Array.of(1) });
+  const plan = compile({ quantum: 1, span: 3, minimum: 0, lag: 1, ahead: 0, loss: 3, bands: [[6, 1, 0]] });
+  assert.equal(plan.required, 2);
+  assert.equal(plan.amount(6, true), 6);
+  assert.equal(size(17), 4);
+  for (const fn of [executor, initial, residual]) assert.equal(typeof fn, 'function');
+});

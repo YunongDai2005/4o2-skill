@@ -27,6 +27,8 @@ node tools/setup.mjs ask "Give me one verb." "A fox on the ice."
 
 Use Node 22 or newer. Save the [CLI](packages/4o2-cli/README.md) or install `create-4o2@2` after publication. Keep server tokens private. For files, import `invoke` from [bytes.mjs](sdk/bytes.mjs) and stream the response. For local use, import `drive` and `hybrid` from [drive.mjs](sdk/drive.mjs). [The skill](skills/4o2-connect/SKILL.md) covers pairing and fallback consent.
 
+For advanced use, import [slot rotation](sdk/zerosum.mjs), [prefix receipts](sdk/prefix.mjs) or [Q1 exposure](sdk/q1.mjs) separately. The [guide](https://4o2.org/docs#settlement) includes a local example.
+
 ## Verify a release
 
 Run `npm run build && npm test`. With matching repositories, run `node scripts/check-mirrors.mjs /path/to/4o2`. The tests use loopback fixtures. [Guide](https://4o2.org/docs) · [Privacy](https://4o2.org/privacy) · contact@4o2.org
