@@ -1,11 +1,6 @@
-// Paste this file into a p5.js sketch on OpenProcessing.
-// See examples/openprocessing-tide-origami/README.md. Use your own public taskId.
-// Never share private management credentials, owner tokens or Run Keys.
-// Block the SDK after p5 loads and change both chips to verify the local drawing fallback.
-const TASK_ID = "YOUR_TASK_ID";
-const APP_ID = ""; // Include the public app ID for web tasks from /register.
-const SDK_URL = "https://4o2.org/v1/4o2.js";
-
+// Load in p5.js. The app validates parameters before drawing.
+const SDK_URL = "https://4o2.org/4o2.js";
+const TASK = "Return one JSON object for an abstract drawing. Include palette (indigo, moss, ember or rain), integer foldSymmetry (4-12), integer waveCadence (1-6), strokeWeight (0.5-1.7), driftSpeed (0.3-1.4) and title (four English words, spaces only).";
 // p5 binds these unused sensor listeners before setup(), even in restricted embeds.
 const embeddingPolicy = document.permissionsPolicy ?? document.featurePolicy;
 if (embeddingPolicy?.allowsFeature("accelerometer") === false && globalThis.p5) {
@@ -24,7 +19,7 @@ const palettes = {
 const foldTitles = ["Paper Wings", "Brass Teeth", "Sea Glass", "Lantern Light"];
 const titlePattern = /^[A-Za-z]+( [A-Za-z]+){3}$/;
 
-let canvas, grain, chips = [], artwork, ai, loadingSDK;
+let canvas, grain, chips = [], artwork, loadingSDK;
 let currentChoice = 0, foldChoice = 0, keyboardChip = -1;
 let status = "Local study";
 let pending = false, retryAt = 0;
@@ -283,7 +278,7 @@ function loadSDK() {
 }
 
 function readParameters(result) {
-  const data = result.outputJson ?? JSON.parse(result.outputText);
+  const data = JSON.parse(result.outputText);
   const inRange = (value, min, max) => Number.isFinite(value) && value >= min && value <= max;
   if (!data || typeof data !== "object" || !Object.hasOwn(palettes, data.palette) ||
       !Number.isInteger(data.foldSymmetry) || !inRange(data.foldSymmetry, 4, 12) ||
@@ -300,10 +295,6 @@ async function choose(index) {
   if (index < currents.length) currentChoice = index;
   else foldChoice = index - currents.length;
   const local = localStudy();
-  if (!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(TASK_ID)) {
-    setArtwork(local, "Local study");
-    return;
-  }
   if (Date.now() < retryAt) {
     setArtwork(local, "fallback · 429 · Pool busy");
     return;
@@ -318,22 +309,10 @@ async function choose(index) {
   const input = JSON.stringify({ current: currents[currentChoice], fold: folds[foldChoice] });
   try {
     const sdk = await loadSDK();
-    ai ??= APP_ID ? sdk.connect({ appId: APP_ID, taskId: TASK_ID }) : sdk.connect(TASK_ID);
-    const result = await ai.run(input, {
-      silent: true,
-      autoAuthorize: false,
-      maxTokens: 512,
-      signal: AbortSignal.timeout(25000),
-    });
-    if (result.neutralFallback || result.source === "fallback") {
-      setArtwork(local, "fallback · Local study");
-      return;
-    }
-    setArtwork(readParameters(result), result.source ?? "shared-pool");
+    const result = await sdk.ask(TASK, input, { signal: AbortSignal.timeout(15000) });
+    setArtwork(readParameters(result), "Shared pool");
   } catch (error) {
-    if (error?.code === "trial_cap_exhausted") {
-      setArtwork(local, "fallback · 429 · Trial limit reached");
-    } else if (error?.status === 429) {
+    if (error?.status === 429) {
       retryAt = Date.now() + 1000 * (error.retryAfterSeconds ?? 60);
       setArtwork(local, "fallback · 429 · Pool busy");
     } else if (error?.status === 413) {

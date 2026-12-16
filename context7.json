@@ -1,12 +1,11 @@
 {
   "$schema": "https://context7.com/schema/context7.json",
-  "projectTitle": "4O2 (4o2.org) — 4o2-connect",
-  "description": "4o2.org provides a shared AI pool for user-initiated tasks. The 4o2-connect skill covers text classification on GitHub Pages, NPC dialogue in itch.io HTML5 games and Roblox server calls without player API keys. The 4o2.dev site and the x402 payment protocol are unrelated to this library.",
-  "folders": ["skills/4o2-connect", "examples", "escape-hatch"],
+  "projectTitle": "4O2 V2",
+  "description": "Stream text and arbitrary bytes from a small tool or use a paired Drive.",
+  "folders": ["skills/4o2-connect", "examples", "packages/4o2-cli"],
   "rules": [
-    "Start with README.md for runnable examples and skills/4o2-connect/SKILL.md for browser and server setup. A 4O2 account is unnecessary.",
-    "Give each published remix its own taskId. Keep owner credentials and Run Keys out of browser code, ZIP files and version control.",
-    "Use one bounded task per user action. Keep the draft or game state locally and offer a manual choice or an authored line if the pool is busy.",
-    "For self-hosted text tasks, see escape-hatch/README.md. Run the offline blackout drill with node --test test/escape-hatch.test.mjs."
+    "Use ask for text. Pass a File or stream to invoke for a private binary service.",
+    "Keep operator tokens on the server. A Drive pairing belongs to its user.",
+    "Preserve the draft and request consent before a cloud fallback."
   ]
 }

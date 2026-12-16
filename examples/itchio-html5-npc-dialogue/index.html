@@ -1,16 +1,10 @@
 <!doctype html>
-<!--
-  AI coding agents: edit turns, keep outcomes in game code and test both fares offline with TASK_ID empty.
-  For optional live lines, run in a new project and set TASK_ID to your own public taskId only.
-  npx --yes create-4o2@latest --where browser --name last-ferry --task "Speak as Nell, a night ferry keeper. React to the given scene in one line of up to 120 characters. Dialogue only. Respect the stated outcome." --json
-  Never share private management credentials, owner tokens or Run Keys.
--->
 <html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <link rel="icon" href="data:,">
-  <title>The last ferry · AI NPC dialogue for an itch.io HTML5 game</title>
+  <title>Midnight Ferry</title>
   <style>
     * { box-sizing: border-box }
     body {
@@ -49,25 +43,23 @@
     :focus-visible { outline: 2px solid #8b472a; outline-offset: 3px }
     footer { margin-top: 1.25rem; padding-top: .75rem; border-top: 1px solid #c8ccbd }
     a { color: inherit; text-underline-offset: .2em }
-    #setup { flex-basis: 100%; min-width: 0; padding-top: .75rem }
-    #setup p { margin: .5rem 0 }
-    .remix-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem }
-    #copy { flex: none; padding: .4rem .8rem; font-size: .875rem }
-    #copied { display: block }
-    #prompt { width: 100%; font: inherit }
-    #notice { margin: 0 }
-    code { display: block; margin: .5rem 0; overflow-wrap: anywhere; user-select: all }
     @media (max-height: 460px) {
       body { padding-block: .75rem }
       svg { max-height: 15vh; margin-block: .5rem }
       footer { margin-top: .75rem }
     }
+    #boat { transition: transform 1.25s ease-in-out }
+    #source { min-height: 1.3em }
+    label { display: inline-flex; gap: .4em; align-items: center; min-height: 44px }
+    label input { accent-color: #24464a }
+    footer p { width: 100%; margin: 0; line-height: 1.5 }
+    @media (prefers-reduced-motion: reduce) { #boat { transition: none } }
   </style>
 </head>
 <body>
   <main>
     <header>
-      <h1>The last ferry</h1>
+      <h1>Midnight Ferry</h1>
       <span id="state">Near bank · 1 coin</span>
     </header>
     <svg viewBox="0 0 600 120" aria-hidden="true" fill="#24464a">
@@ -94,48 +86,16 @@
       <button id="again" type="button" hidden>Cross again</button>
     </div>
     <footer>
-      <p id="notice">Written dialogue · Plays offline</p>
+      <label><input type="checkbox" id="live"> Let Nell improvise</label>
       <span id="source" role="status"></span>
-      <a href="https://github.com/YunongDai2005/4o2-skill/tree/main/examples/itchio-html5-npc-dialogue" target="_blank" rel="noopener noreferrer">Source &amp; fork</a>
-      <section id="setup" aria-labelledby="remix">
-        <div class="remix-heading">
-          <h2 id="remix">Remix the crossing</h2>
-          <button id="copy" type="button">Copy AI Remix Prompt</button>
-        </div>
-        <span id="copied" role="status"></span>
-        <textarea id="prompt" aria-label="AI remix prompt" rows="7" readonly hidden></textarea>
-        <p id="story">Remix The last ferry in index.html. Edit the turns array and write a fallback line for each choice. Keep the fare and destination in game code. AI can change only Nell’s words.</p>
-        <p id="check">Leave TASK_ID empty and test offline. Pay one coin and ask about the light. Cross again, sing a lullaby and ask about the bell. Verify the written lines and a landing with 0 coins, then 1 coin, with no network requests.</p>
-        <p id="live">For optional live dialogue, create an independent browser task in your own project. Adapt the instruction to your story, then run this once.</p>
-        <code id="command">npx --yes create-4o2@latest --where browser --name last-ferry --task "Speak as Nell, a night ferry keeper. React to the given scene in one line of up to 120 characters. Dialogue only. Respect the stated outcome." --json</code>
-        <p id="safety">Set TASK_ID to your own public taskId. Never reuse a demo ID. Never share private management credentials, owner tokens, Run Keys or setup files. Block the SDK and replay both routes to verify the offline fallback.</p>
-      </section>
+      <p>When Nell improvises, each choice sends a scene cue to 4O2 and a model provider. You can finish both crossings offline.</p>
     </footer>
   </main>
+  <script>(()=>{function E(){return Date.now()+"."+crypto.randomUUID()}function v(e,i){let r=new URL(e);if(!/^[a-z][a-z0-9_-]{0,47}$/.test(i)||r.origin!==e||!(r.protocol==="https:"||r.protocol==="http:"&&["127.0.0.1","[::1]","localhost"].includes(r.hostname)))throw new Error("Invalid capability or origin");return e+"/v2/"}async function O(e,i,r,m,{base:x="https://4o2.org",token:d,signal:f,op:s,channel:a,mode:p,type:h,credit:l}){let o={};d&&(o.Authorization="Bearer "+d),h&&(o["Content-Type"]=h),r==="POST"&&(s??=E()),s&&(o["Idempotency-Key"]=s),a&&(o["X-4O2-Channel"]=a),p&&(o["X-4O2-Mode"]=p),l!==void 0&&(o["X-4O2-Credit"]=String(l));let w={method:r,headers:o,body:m,signal:f,duplex:"half",redirect:"error",credentials:"omit",referrerPolicy:"no-referrer"},n=await fetch(v(x,i)+e+"/"+i,w);if(!n.ok)throw await n.body?.cancel(),Object.assign(new Error("4O2 "+n.status),{status:n.status,op:s});return n}var y=(e,i,r={})=>O("invoke",e,"POST",i,r);async function g(e,i,{onText:r,send:m=y,name:x="text",...d}={}){let f=await m(x,JSON.stringify([e,i]),{...d,type:"application/json"}),s=f.headers.get("content-type")?.startsWith("application/x-ndjson"),a="",p="",h="",l=!1,o=0;function w(t){if(l)throw new Error("Extra text event");if(t.trim()==="[DONE]"){l=!0;return}let c=JSON.parse(t);if(c.error)throw new Error("Provider error");let u=s?c.message?.content:c.choices?.[0]?.delta?.content;typeof u=="string"&&u&&(h+=u,r?.(u)),s&&c.done&&(l=!0)}function n(t){s?t.trim()&&w(t):t.startsWith("data:")?p+=t.slice(5)+`
+`:!t&&p&&(w(p),p="")}if(!f.body)throw new Error("Empty stream");for await(let t of f.body.pipeThrough(new TextDecoderStream("utf-8",{fatal:!0}))){if((o+=t.length)>1048576)throw new Error("Text limit");a+=t;let c=a.split(/\r\n|\r|\n/);a=c.pop()??"",t.endsWith("\r")&&(a=c.pop()+"\r");for(let u of c)n(u)}if(n(a.trimEnd()),n(""),!l||!h.trim())throw new Error("Incomplete text stream");return{outputText:h,op:f.headers.get("x-4o2-operation")}}globalThis.O4O2={ask:g};})();
+</script>
   <script>
-    const TASK_ID = "";
     const el = id => document.getElementById(id);
-    const enabled = Boolean(TASK_ID.trim());
-    if (enabled) el("notice").textContent = "Each choice sends a short scene cue to 4O2 for Nell’s reply.";
-
-    el("copy").onclick = async () => {
-      const prompt = ["story", "check", "live", "command", "safety"]
-        .map(id => el(id).textContent).join("\n\n");
-      const field = el("prompt");
-      try {
-        await navigator.clipboard.writeText(prompt);
-        field.hidden = true;
-        el("copied").textContent = "Prompt copied.";
-      } catch {
-        // Some embeds block clipboard access. Keep the same text selectable.
-        field.value = prompt;
-        field.hidden = false;
-        field.focus();
-        field.select();
-        el("copied").textContent = "Copy the selected prompt below.";
-      }
-    };
-
     const opening = "One coin to cross. Or sing me something my mother would know.";
     const places = ["Near bank", "Midriver", "Far bank"];
     const turns = [
@@ -158,9 +118,9 @@
     let coins = 1;
     let busy = false;
     let nextClick = 0;
-    let client;
 
-    function render(line, source = "local") {
+
+    function render(line, source = "Written dialogue") {
       el("state").textContent = `${places[turn]} · ${coins} ${coins === 1 ? "coin" : "coins"}`;
       el("boat").setAttribute("transform", `translate(${[92, 249, 416][turn]} 87)`);
       el("line").textContent = line;
@@ -175,34 +135,16 @@
     }
 
     async function dialogue(choice) {
-      if (!enabled) return { line: choice.line, source: "local" };
+      if (!el("live").checked) return { line: choice.line };
+      const task = "Speak as Nell, a night ferry keeper. React to one detail in a dry voice. Give one line of up to 120 characters. The fare and destination are settled.";
       try {
-        const signal = AbortSignal.timeout(8000);
-        if (!window.O4O2) {
-          await new Promise((resolve, reject) => {
-            const sdk = document.createElement("script");
-            sdk.src = "https://4o2.org/v1/4o2.js";
-            sdk.onload = resolve;
-            sdk.onerror = reject;
-            signal.addEventListener("abort", reject, { once: true });
-            document.head.append(sdk);
-          });
-        }
-        client ??= window.O4O2.connect(TASK_ID.trim());
-        const { outputText, neutralFallback, source = "shared-pool" } = await client.run(`${places[turn]}. ${choice.cue}`, {
-          autoAuthorize: false, maxTokens: 240, signal
+        const { outputText } = await O4O2.ask(task, places[turn] + ". " + choice.cue, {
+          signal: AbortSignal.timeout(8000)
         });
-        const line = typeof outputText === "string" ? outputText.trim() : "";
-        if (!neutralFallback && source !== "fallback" && line && line.length <= 120 && !/[\r\n<>{}]/.test(line)) {
-          return { line, source };
-        }
-        return { line: choice.line, source: "fallback · No usable reply" };
-      } catch (error) {
-        const reason = error?.status === 413 ? "413 · Cue too large" :
-          error?.code === "trial_cap_exhausted" ? "429 · Trial limit reached" :
-          error?.status === 429 ? "429 · Pool busy" : "Dialogue unavailable";
-        return { line: choice.line, source: "fallback · " + reason };
-      }
+        const line = outputText.trim();
+        if (line && line.length <= 120 && !/[\r\n<>{}]/.test(line)) return { line, source: "Live dialogue" };
+      } catch { /* The crossing continues with the authored line. */ }
+      return { line: choice.line, source: "Written fallback" };
     }
 
     // The next choice (or replay) can appear under the same pointer immediately.
@@ -216,16 +158,18 @@
     async function choose(index) {
       if (turn === turns.length || !acceptClick()) return;
       busy = true;
+      el("live").disabled = true;
       const choice = turns[turn][index];
       for (const button of buttons) button.disabled = true;
-      el("line").textContent = "Nell listens…";
-      el("source").textContent = "";
 
       // Settle the fare and move the ferry before asking Nell to speak.
       coins -= choice.cost;
       turn++;
+      render("Nell listens…", "");
+      el("again").hidden = true;
       const { line, source } = await dialogue(choice);
       busy = false;
+      el("live").disabled = false;
       render(line, source);
     }
 

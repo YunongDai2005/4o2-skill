@@ -1,46 +1,11 @@
 {
   "name": "create-4o2",
-  "version": "0.2.9",
-  "description": "Add AI to static sites and games without asking visitors for API keys. Connect servers, bots and OpenAI SDKs with private Run Keys.",
-  "homepage": "https://4o2.org",
-  "repository": {
-    "type": "git",
-    "url": "git+https://github.com/YunongDai2005/4o2-skill.git",
-    "directory": "packages/4o2-cli"
-  },
-  "keywords": [
-    "4o2",
-    "byok",
-    "passkey",
-    "oauth",
-    "dpop",
-    "ai",
-    "gamedev",
-    "roblox",
-    "openai-compatible",
-    "browser-extension",
-    "github-pages",
-    "static-site",
-    "single-file-html",
-    "no-backend",
-    "no-api-key",
-    "text-classification",
-    "intent-detection",
-    "npc-dialogue",
-    "itch-io"
-  ],
+  "version": "2.0.0",
+  "description": "Stream text or bytes to a 4O2 capability or a paired Drive.",
+  "homepage": "https://4o2.org/docs",
   "license": "MIT",
   "type": "module",
-  "bin": {
-    "create-4o2": "bin/4o2.mjs",
-    "4o2": "bin/4o2.mjs"
-  },
-  "files": [
-    "bin/",
-    "README.md",
-    "LICENSE"
-  ],
-  "engines": {
-    "node": ">=20"
-  }
+  "bin": { "create-4o2": "bin/4o2.mjs", "4o2": "bin/4o2.mjs" },
+  "files": ["bin/", "README.md", "LICENSE"],
+  "engines": { "node": ">=22" }
 }

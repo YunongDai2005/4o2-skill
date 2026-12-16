@@ -29,7 +29,7 @@ jobs:
         run: npm install -g npm@latest
 
       - name: Verify repository tests
-        run: node --test test/discovery-templates.test.mjs
+        run: npm run build && npm test
 
       - name: Publish create-4o2 via OIDC if version is new
         working-directory: packages/4o2-cli

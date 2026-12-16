@@ -1,18 +1,46 @@
-# 4O2 Connect
+---
+name: 4o2-connect
+description: Add a V2 text or binary action to a web page, tool, game or Node project. Use a shared text pool or a paired local 4o2-drive.
+---
 
-[Read the full 4o2-connect skill](skills/4o2-connect/SKILL.md) for setup, working examples and verification. Install it with `npx --yes skills add YunongDai2005/4o2-skill`.
+# Connect one action
 
-For a [signed draft](examples/00-five-line-quickstart.html) on localhost or a hosted page, use `O4O2.ask(task, input)`. Allow 1,024 characters for `task` and 4,096 for `input` (Unicode code points). The current gateway code caps the signed request at 32,768 UTF-8 bytes. Older deployments can cap it at 8,192 UTF-8 bytes. Show the result’s `source` and keep the input on `413` (too large) or `429` (capacity or quota).
+Find the action in the existing project. Keep its instruction, input, validation and fallback there. Use a synthetic input for a first test. Tell the user what leaves their device before sending personal material.
 
-For a registered browser task, run `npx --yes create-4o2@latest --where browser --task "Summarize one note." --json` once. Ship only the public `taskId` and call `O4O2.connect(taskId).run(input)`. Keep instructions for recovery. Never share private management credentials or Run Keys.
+## Browser
 
-- **Task limits.** New tasks default to OH/1. Chat accepts 1–1,024 messages within 2,016,384 bytes. The default input budget is 2 MB (2,000,000 bytes). Task limits can be lower.
-- **Lifetime.** The default 72-hour TTL applies to unclaimed empty shells. The current cleanup code preserves configured tasks. Verify older deployments before relying on that protection.
-- [Download a single-file client](https://4o2.org/register?platform=public-http) for Godot, Unity, Python, Swift, Rust or JavaScript without Node.js. Use public HTTP only if anyone may spend the quota.
-- [Living Artifacts](https://4o2.org/living) compares rule tables locally and supports publishing, forking and syncing versions.
-- [Delegate one decision](skills/4o2-connect/SKILL.md#local-first-tools-and-continuous-input) with `O4O2.delegate({ client, evaluate, outbound, verify })`. Keep known answers and missing evidence local.
-- [Choose where inference runs](skills/4o2-connect/SKILL.md#local-models-and-paired-devices). Use `O4O2.configureLocal` for Ollama or an OpenAI-compatible local server. For a trusted `4o2-drive.v1` companion, use `pairDevice`, `listPairedDevices` and `unpairDevice`. External models can handle Chinese (`zh`) if supported. The Chrome adapter skips `zh`.
-- **Drive pairing.** Re-pair pinned clients after the 13-day leaf certificate rotates. Renewal can begin with under 48 hours left or earlier if addresses change.
-- **Private input.** Set `localPolicy: 'local-only'` when input must never fall back to cloud inference. The default `auto` permits cloud fallback. Built-in adapters use `run()` for local text. `stream()` is cloud-only and rejects under `local-only`. Bundle the SDK, instructions and a fallback for offline use.
+Use this in a module or async handler.
 
-[Try the HTML starters](README.md#try-a-starter)
+```js
+const { ask } = await import("https://4o2.org/4o2.mjs")
+const { outputText, op } = await ask("Write a five-word title.", note)
+```
+
+For a static file load `<script src="https://4o2.org/4o2.js"></script>` and call `O4O2.ask`. The shared text pool works without registration. Pass `{ onText: s => output.textContent += s, signal }` to stream fragments. Render as text. Keep the draft editable. On cancellation, incomplete output or a busy pool, preserve the draft and label any written fallback. Let game code decide scores and endings.
+
+## Terminal
+
+Use Node 22 or newer. From a new folder, create an editable example or run a single call.
+
+```sh
+npx create-4o2@2 init note.html
+npx create-4o2@2 ask "Write a short title." "A boat at dusk."
+```
+
+A saved copy of https://4o2.org/tools/setup.mjs supports the same commands with `node setup.mjs`. Check the process exit status. Report what you actually ran and which destination responded.
+
+## HTTP and raw files
+
+`POST https://4o2.org/v2/invoke/text` accepts a UTF-8 JSON pair `[task,input]` with a 64 KiB maximum. Read SSE data, concatenate `choices[0].delta.content`, require `[DONE]`. To inspect an operation, copy `X-4O2-Operation` into the `Idempotency-Key` header of `GET /v2/receipt/text`.
+
+A private capability has an operator-selected name and token. Keep the token in a server environment. Send a File, Uint8Array or stream with `invoke(name, body, { token, type, signal })` from https://4o2.org/bytes.mjs. Read the returned Response stream directly. The HTTP equivalent is `POST /v2/invoke/NAME` with `Authorization: Bearer TOKEN`. The body is the service input. Never put private credentials in browser builds, chat, ZIPs or URLs.
+
+For a strict project limit, use `fund(name, credits, {token})` from the full module. Pass the returned `channel` with the same token on invokes. Use `balance(name, channel, {token})` to inspect it and `close(name, channel, {token})` after all calls settle. Keep unfinished files separate until EOF.
+
+A 409 can mean an operation was already admitted. A 429 means capacity is unavailable. A transport error can follow a billable dispatch. Use an operation ID and check the receipt before considering a new call. Avoid automatic retries.
+
+## Local choice
+
+For a trusted device, use `4o2-drive pair` and keep the private code in memory. Import `drive` and `hybrid` from https://4o2.org/drive.mjs. Run `await hybrid(drive(code), task, input)`. The default uses loopback HTTP. Choose `drive(code, "wt")` for the paired WebTransport listener. A second attempt in the shared pool requires the user’s permission for that text turn and `{ allowCloud: true }`. Leave it off for confidential input. Never replay a binary action this way.
+
+Keep a local copy of the client or replace the call with your own function. The gateway stores accounting metadata. Providers apply their own retention rules. See https://4o2.org/privacy and https://4o2.org/docs. Contact contact@4o2.org.

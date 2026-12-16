@@ -2,69 +2,47 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Summarize a note · 4O2 quickstart</title>
-<body style="font: 1rem/1.6 system-ui,sans-serif; max-width: 40rem; margin: 3rem auto; padding: 0 1rem">
-  <h1>Summarize a note</h1>
-  <p>Leave the task ID blank for a signed draft of up to 4,096 characters. Summarizing can send your note to the shared pool. The preview stays on this device.</p>
-  <label>Task ID <input id="task" placeholder="Optional for a draft"></label>
-  <p><label>Your note<br><textarea id="note" rows="4" style="width: 100%; box-sizing: border-box">The reading room closes at eight on Thursdays. The other days it closes at six.</textarea></label></p>
-  <button id="run">Summarize with 4O2</button>
-  <button id="preview">Preview first sentence on device</button>
-  <span id="attribution"></span>
-  <div role="status">
-    <p id="output" style="overflow-wrap: anywhere"></p>
-    <small id="source"></small>
-  </div>
-  <script src="https://4o2.org/v1/4o2.js"></script>
-  <script>
-    const el = id => document.getElementById(id);
-    const draftLimit = 4096;
-    let client, lastId;
-    function show(message, source = "") {
-      el("output").textContent = message;
-      el("source").textContent = source;
-    }
-    el("run").onclick = async () => {
-      if (el("run").disabled) return;
-      const taskId = el("task").value.trim(), text = el("note").value;
-      if (!text.trim()) { show("Enter a note first."); el("note").focus(); return; }
-      // Bound the allocation before counting Unicode code points.
-      if (!taskId && (text.length > 2 * draftLimit || [...text].length > draftLimit)) {
-        show("Shorten the note to 4,096 characters or supply a task ID.");
-        return;
-      }
-      el("run").disabled = el("preview").disabled = true;
-      show("", "Summarizing…");
-      try {
-        if (typeof O4O2 === "undefined") { show("4O2 is unavailable. Try the on-device preview."); return; }
-        let result;
-        if (!taskId) {
-          result = await O4O2.ask("Summarize the note in one concise sentence.", text);
-        } else {
-          if (!client || lastId !== taskId) {
-            client = O4O2.connect(taskId, { attribution: "#attribution" });
-            lastId = taskId;
-          }
-          result = await client.run(text);
-        }
-        const summary = result.outputJson?.summary ?? result.outputText;
-        if (result.neutralFallback || typeof summary !== "string" || !summary.trim()) {
-          show("No summary available. Try the on-device preview.", "fallback");
-        } else show(summary, result.source ?? "shared-pool");
-      } catch (error) {
-        if (error?.code === "access_denied") show("Canceled. Your note is still here.");
-        else if (error?.status === 413) show("413 · Request too large. Shorten the note or preview it on this device.");
-        else if (error?.status === 429) {
-          const wait = error.retryAfterSeconds ? "Retry in " + error.retryAfterSeconds + " seconds." : "Try later.";
-          show("429 · Capacity or quota reached. " + (error.retryable === false ? "" : wait + " ") + "Preview on this device.");
-        } else show(error?.message || "No summary available. Try the on-device preview.");
-      } finally { el("run").disabled = el("preview").disabled = false; }
-    };
-    el("preview").onclick = () => {
-      const text = el("note").value.trim();
-      if (!text) return show("Enter a note first.");
-      show(text.split(/(?<=[.!?。！？])/u)[0], "local");
-    };
-  </script>
-</body>
+<title>Note tidier · 4O2</title>
+<style>
+  body { margin: 8vh auto; max-width: 34rem; padding: 1rem; color: #292724; background: #f8f6f1; font: 1rem/1.5 system-ui }
+  h1, output { font: 400 2.3rem/1.15 Georgia, serif; letter-spacing: -.03em }
+  textarea, output { display: block; width: 100%; box-sizing: border-box; margin: .6rem 0 1.3rem; font: 1.35rem/1.5 Georgia, serif; letter-spacing: normal; color: inherit }
+  textarea { padding: .8rem; border: 1px solid #655f5b; background: transparent; resize: vertical }
+  button { font: inherit; padding: .65rem 1.2rem; background: #292724; color: #f8f6f1; cursor: pointer; border: 0 }
+  button:disabled { opacity: .7 }
+  p { color: #655f5b; font-size: .9rem }
+  output { border-top: 1px solid #cdc6bf; padding-top: 1.4rem; overflow-wrap: anywhere; white-space: pre-wrap }
+</style>
+<main>
+  <h1>Note tidier</h1>
+  <label for="draft">Rough note</label>
+  <textarea id="draft" rows="4" maxlength="4096">Fri at 8 bring 2 mugs, meet Jo at west pier. Check tide first</textarea>
+  <button id="tidy">Tidy my note</button>
+  <p>A model provider receives the note when you click. Your draft stays here.</p>
+  <output id="result" for="draft"></output>
+</main>
+<script>(()=>{function E(){return Date.now()+"."+crypto.randomUUID()}function v(e,i){let r=new URL(e);if(!/^[a-z][a-z0-9_-]{0,47}$/.test(i)||r.origin!==e||!(r.protocol==="https:"||r.protocol==="http:"&&["127.0.0.1","[::1]","localhost"].includes(r.hostname)))throw new Error("Invalid capability or origin");return e+"/v2/"}async function O(e,i,r,m,{base:x="https://4o2.org",token:d,signal:f,op:s,channel:a,mode:p,type:h,credit:l}){let o={};d&&(o.Authorization="Bearer "+d),h&&(o["Content-Type"]=h),r==="POST"&&(s??=E()),s&&(o["Idempotency-Key"]=s),a&&(o["X-4O2-Channel"]=a),p&&(o["X-4O2-Mode"]=p),l!==void 0&&(o["X-4O2-Credit"]=String(l));let w={method:r,headers:o,body:m,signal:f,duplex:"half",redirect:"error",credentials:"omit",referrerPolicy:"no-referrer"},n=await fetch(v(x,i)+e+"/"+i,w);if(!n.ok)throw await n.body?.cancel(),Object.assign(new Error("4O2 "+n.status),{status:n.status,op:s});return n}var y=(e,i,r={})=>O("invoke",e,"POST",i,r);async function g(e,i,{onText:r,send:m=y,name:x="text",...d}={}){let f=await m(x,JSON.stringify([e,i]),{...d,type:"application/json"}),s=f.headers.get("content-type")?.startsWith("application/x-ndjson"),a="",p="",h="",l=!1,o=0;function w(t){if(l)throw new Error("Extra text event");if(t.trim()==="[DONE]"){l=!0;return}let c=JSON.parse(t);if(c.error)throw new Error("Provider error");let u=s?c.message?.content:c.choices?.[0]?.delta?.content;typeof u=="string"&&u&&(h+=u,r?.(u)),s&&c.done&&(l=!0)}function n(t){s?t.trim()&&w(t):t.startsWith("data:")?p+=t.slice(5)+`
+`:!t&&p&&(w(p),p="")}if(!f.body)throw new Error("Empty stream");for await(let t of f.body.pipeThrough(new TextDecoderStream("utf-8",{fatal:!0}))){if((o+=t.length)>1048576)throw new Error("Text limit");a+=t;let c=a.split(/\r\n|\r|\n/);a=c.pop()??"",t.endsWith("\r")&&(a=c.pop()+"\r");for(let u of c)n(u)}if(n(a.trimEnd()),n(""),!l||!h.trim())throw new Error("Incomplete text stream");return{outputText:h,op:f.headers.get("x-4o2-operation")}}globalThis.O4O2={ask:g};})();
+</script>
+<script>
+const input = document.querySelector('#draft');
+const result = document.querySelector('#result');
+const button = document.querySelector('#tidy');
+let job;
+input.oninput = () => {job?.abort(); result.textContent = '';};
+button.onclick = async () => {
+  if (!input.value.trim()) return input.focus();
+  button.disabled = true;
+  result.textContent = '';
+  job = new AbortController();
+  try {
+    await O4O2.ask('Turn the note into a short checklist. Keep all names and numbers.',input.value,{
+      signal: AbortSignal.any([job.signal,AbortSignal.timeout(12000)]),
+      onText: piece => {if (!job.signal.aborted) result.textContent += piece;}
+    });
+  } catch {
+    if (!job.signal.aborted) result.textContent = 'The checklist is unavailable. You can still edit your draft.';
+  } finally {button.disabled = false;}
+};
+</script>
 </html>
