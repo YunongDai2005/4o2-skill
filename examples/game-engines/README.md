@@ -43,11 +43,11 @@ In Godot 4, paste this into the Web export preset’s **Head Include**. In Unity
       try {
         const reply = await client().run(input, { autoAuthorize, signal: AbortSignal.timeout(8000) });
         const line = typeof reply.outputText === "string" ? reply.outputText.trim() : "";
-        result = !reply.neutralFallback && line && line.length <= 240 && !/[\r\n<>{}]/.test(line)
-          ? { ok: true, output: line }
-          : { ok: false, code: "invalid_dialogue" };
+        result = !reply.neutralFallback && reply.source !== "fallback" && line && line.length <= 240 && !/[\r\n<>{}]/.test(line)
+          ? { ok: true, output: line, source: reply.source ?? "shared-pool" }
+          : { ok: false, code: "invalid_dialogue", source: "fallback" };
       } catch (error) {
-        result = { ok: false, code: error?.code ?? "request_failed",
+        result = { ok: false, code: error?.code ?? "request_failed", source: "fallback", status: error?.status,
           retryAfterSeconds: error?.retryAfterSeconds ?? 0 };
       }
       done(JSON.stringify(result));
@@ -56,7 +56,7 @@ In Godot 4, paste this into the Web export preset’s **Head Include**. In Unity
 </script>
 ```
 
-Call once per player action. Use the written line on **any** failed result and advance the turn once. Preserve player input on cancellation. Respect `retryAfterSeconds` before offering a retry. For optional title-screen sign-in, check `window.session4O2` and call `window.connect4O2` only from an explicit menu action. Keep automatic authorization off during play.
+Call once per player action. Use the written line on **any** failed result and advance the turn once. Show `source` beside the line. A `413` means the cue was too large. On `429`, respect `retryAfterSeconds` before offering a retry. Preserve player input on cancellation. For optional title-screen sign-in, check `window.session4O2` and call `window.connect4O2` only from an explicit menu action. Keep automatic authorization off during play.
 
 ## Godot 4 Web
 

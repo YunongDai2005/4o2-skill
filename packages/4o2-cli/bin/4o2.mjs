@@ -2383,7 +2383,7 @@ async function blackoutCheck() {
       const python = /\.py$/i.test(name);
       const sites = source.matchAll(python
         ? /\burlopen\s*\(|\brequests\.(?:get|post)\s*\(|\.chat\.completions\.create\s*\(/g
-        : /\bfetch\s*\(|\baxios\.(?:get|post)\s*\(|\.(?:run|stream|chat\.completions\.create)\s*\(/g);
+        : /\bO4O2\s*\.\s*ask\s*\(|\bfetch\s*\(|\baxios\.(?:get|post)\s*\(|\.(?:run|stream|chat\.completions\.create)\s*\(/g);
       for (const site of sites) {
         const start = site.index + site[0].length;
         const host = /^\s*["'`]https?:\/\/([\w.-]+)/i.exec(source.slice(start, start + 256))?.[1];

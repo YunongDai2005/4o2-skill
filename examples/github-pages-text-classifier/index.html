@@ -174,24 +174,26 @@
         }
         if (requested !== revision) return;
         client ??= window.O4O2.connect(TASK_ID.trim() || { task: TASK });
-        const { outputText, neutralFallback } = await client.run(input, {
+        const { outputText, neutralFallback, source = "shared-pool" } = await client.run(input, {
           autoAuthorize: false, maxTokens: 240, signal
         });
         // A later edit or manual choice belongs to the reader.
         if (requested !== revision) return;
         const label = typeof outputText === "string" ? outputText.trim().toLowerCase() : "";
         const tag = tags.find(item => item.value === label);
-        if (neutralFallback || !tag) {
-          statusLine.textContent = "No matching label. Choose a tag by hand.";
+        if (neutralFallback || source === "fallback" || !tag) {
+          statusLine.textContent = "fallback · No verified label. Choose a tag by hand.";
           return;
         }
         tag.checked = true;
-        statusLine.textContent = `Suggested “${label}”. You can change it above.`;
+        statusLine.textContent = `${source} · Suggested “${label}”. You can change it above.`;
       } catch (error) {
         if (requested !== revision) return;
-        const busy = error?.status === 429 || error?.status === 503;
-        statusLine.textContent = busy ? "The pool is busy. Choose a tag by hand." :
-          "Suggestions are unavailable. Choose a tag by hand.";
+        const reason = error?.status === 413 ? "413 · Shorten the note." :
+          error?.code === "trial_cap_exhausted" ? "429 · Trial limit reached." :
+          error?.status === 429 || error?.status === 503 ? error.status + " · The pool is busy." :
+          "Suggestions are unavailable.";
+        statusLine.textContent = "fallback · " + reason + " Choose a tag by hand.";
       } finally {
         button.disabled = false;
       }

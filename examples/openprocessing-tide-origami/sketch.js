@@ -3,6 +3,7 @@
 // Never share private management credentials, owner tokens or Run Keys.
 // Block the SDK after p5 loads and change both chips to verify the local drawing fallback.
 const TASK_ID = "YOUR_TASK_ID";
+const APP_ID = ""; // Include the public app ID for web tasks from /register.
 const SDK_URL = "https://4o2.org/v1/4o2.js";
 
 // p5 binds these unused sensor listeners before setup(), even in restricted embeds.
@@ -304,11 +305,11 @@ async function choose(index) {
     return;
   }
   if (Date.now() < retryAt) {
-    setArtwork(local, "Local study · shared pool busy");
+    setArtwork(local, "fallback · 429 · Pool busy");
     return;
   }
   if (navigator.onLine === false) {
-    setArtwork(local, "Local study · offline");
+    setArtwork(local, "fallback · Offline");
     return;
   }
 
@@ -317,20 +318,28 @@ async function choose(index) {
   const input = JSON.stringify({ current: currents[currentChoice], fold: folds[foldChoice] });
   try {
     const sdk = await loadSDK();
-    ai ??= sdk.connect(TASK_ID);
+    ai ??= APP_ID ? sdk.connect({ appId: APP_ID, taskId: TASK_ID }) : sdk.connect(TASK_ID);
     const result = await ai.run(input, {
       silent: true,
       autoAuthorize: false,
       maxTokens: 512,
       signal: AbortSignal.timeout(25000),
     });
-    setArtwork(readParameters(result), "Parameters from 4O2");
+    if (result.neutralFallback || result.source === "fallback") {
+      setArtwork(local, "fallback · Local study");
+      return;
+    }
+    setArtwork(readParameters(result), result.source ?? "shared-pool");
   } catch (error) {
-    if (error?.status === 429) {
+    if (error?.code === "trial_cap_exhausted") {
+      setArtwork(local, "fallback · 429 · Trial limit reached");
+    } else if (error?.status === 429) {
       retryAt = Date.now() + 1000 * (error.retryAfterSeconds ?? 60);
-      setArtwork(local, "Local study · shared pool busy");
+      setArtwork(local, "fallback · 429 · Pool busy");
+    } else if (error?.status === 413) {
+      setArtwork(local, "fallback · 413 · Input too large");
     } else {
-      setArtwork(local, "Local study");
+      setArtwork(local, "fallback · Local study");
     }
   } finally {
     pending = false;

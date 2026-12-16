@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { readFileSync, readdirSync, statSync } from "node:fs";
+import { mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
 import { join } from "node:path";
 import test from "node:test";
 import { runInNewContext } from "node:vm";
@@ -379,5 +380,94 @@ test("repository contains no credential literals, stale setup commands or privat
       // Report the file without echoing a possible credential into CI logs.
       assert.ok(!pattern.test(content), `${kind} in ${file}`);
     }
+  }
+});
+
+test("classifier and ferry distinguish accepted results from written or manual fallbacks", async t => {
+  for (const [response, label] of [
+    [{}, "shared-pool"], [{ source: "local-ollama" }, "local-ollama"],
+    [{ source: "fallback" }, "fallback"], [{ neutralFallback: true }, "fallback"],
+    [{ status: 413 }, "fallback · 413"], [{ status: 429 }, "fallback · 429"],
+  ]) {
+    const run = () => {
+      if (response.status) throw response;
+      return { outputText: "bug", ...response };
+    };
+    const editor = mount(t, classifier, { taskId: "feedback", url: pages, run });
+    const ferry = mount(t, game, { taskId: "ferry", url: itch, run });
+    const original = editor.nodes.note.value;
+    await editor.nodes.suggest.onclick();
+    await ferry.nodes.first.onclick();
+    const fallback = label.startsWith("fallback");
+    assert.ok(editor.nodes.status.textContent.startsWith(label));
+    assert.equal(editor.nodes.note.value, original);
+    assert.equal(editor.tags[0].checked, !fallback);
+    assert.ok(ferry.nodes.source.textContent.startsWith(label));
+    assert.match(ferry.nodes.line.textContent, fallback ? /mitten/ : /^bug$/);
+    assert.equal(ferry.nodes.state.textContent, "Midriver · 0 coins");
+    assert.equal(editor.calls.length, 1);
+    assert.equal(ferry.calls.length, 1);
+  }
+});
+
+test("the three entry points separate draft, hosted task, retention and local-only contracts", () => {
+  for (const path of ["SKILL.md", "skills/4o2-connect/SKILL.md", "README.md"]) {
+    const text = read(path);
+    for (const pattern of [
+      /O4O2\.ask\(/, /1,024 characters.*4,096/, /32,768 UTF-8 bytes.*8,192 UTF-8 bytes/,
+      /OH\/1.*1–1,?024 messages.*2,016,384.*2,000,000/,
+      /72-hour TTL.*unclaimed empty shells.*preserves configured tasks/i,
+      /13[ -]day/i, /48 hours/, /re-pair/i,
+      /localPolicy: ['"]local-only['"]/,
+    ]) assert.match(text, pattern, path + " missing " + pattern);
+    assert.doesNotMatch(text, /\bpermanent\b|pair once|, not |—not /i);
+  }
+});
+
+test("blackout-check inventories signed drafts and preserves run and stream detection", t => {
+  const dir = mkdtempSync(join(root, ".blackout-"));
+  t.after(() => rmSync(dir, { recursive: true }));
+  const file = join(dir, "index.html");
+  function check(source) {
+    writeFileSync(file, source);
+    const result = spawnSync(process.execPath, [join(root, "packages/4o2-cli/bin/4o2.mjs"),
+      "blackout-check", "--dir", dir, "--json"], { encoding: "utf8", cwd: dir });
+    assert.equal(result.status, 0, result.stderr);
+    return JSON.parse(result.stdout);
+  }
+  const draft = check('<script src="https://4o2.org/v1/4o2.js"></script><script>O4O2.ask(task, input)</script>');
+  assert.equal(draft.calls, 1);
+  assert.equal(draft.ready, false);
+  assert.deepEqual(draft.unprotected, ["index.html"]);
+  const guarded = check(read("examples/00-five-line-quickstart.html"));
+  assert.equal(guarded.calls, 2);
+  assert.equal(guarded.hasFallback, true);
+  assert.ok(guarded.warnings.some(warning => warning.includes("loads a script")));
+  const mixed = check("window.O4O2.ask(task, input, { fallback }); other.ask(); ai.run(input); ai.stream(input)");
+  assert.equal(mixed.calls, 3);
+  assert.equal(mixed.hasFallback, false);
+});
+
+test("the sketch connects with the public IDs for each setup path and labels the drawing", async () => {
+  const script = read("examples/openprocessing-tide-origami/sketch.js");
+  const taskId = crypto.randomUUID();
+  const art = { palette: "moss", foldSymmetry: 4, waveCadence: 1, strokeWeight: 1, driftSpeed: 1, title: "A Quiet Paper Tide" };
+  for (const [appId, result, label] of [
+    ["", { outputJson: art }, /A Quiet Paper Tide.*shared-pool/],
+    ["app", { outputJson: art, source: "local" }, /A Quiet Paper Tide.*local/],
+    ["app", { outputJson: art, neutralFallback: true }, /Tide Beneath Paper Wings.*fallback/],
+    ["app", { status: 413 }, /fallback.*413/],
+    ["app", { status: 429 }, /fallback.*429/],
+  ]) {
+    let config, description;
+    const O4O2 = { connect(options) {
+      config = options;
+      return { run() { if (result.status) throw result; return result; } };
+    } };
+    const canvasStub = { elt: { setAttribute(_, text) { description = text; } } };
+    await runInNewContext(script.replace("YOUR_TASK_ID", taskId).replace('const APP_ID = "";', 'const APP_ID = "' + appId + '";') +
+      "\ncanvas = canvasStub; choose(0);", { O4O2, document: {}, navigator: {}, AbortSignal, canvasStub });
+    assert.deepEqual(structuredClone(config), appId ? { appId, taskId } : taskId);
+    assert.match(description, label);
   }
 });

@@ -95,6 +95,7 @@
     </div>
     <footer>
       <p id="notice">Written dialogue · Plays offline</p>
+      <span id="source" role="status"></span>
       <a href="https://github.com/YunongDai2005/4o2-skill/tree/main/examples/itchio-html5-npc-dialogue" target="_blank" rel="noopener noreferrer">Source &amp; fork</a>
       <section id="setup" aria-labelledby="remix">
         <div class="remix-heading">
@@ -159,10 +160,11 @@
     let nextClick = 0;
     let client;
 
-    function render(line) {
+    function render(line, source = "local") {
       el("state").textContent = `${places[turn]} · ${coins} ${coins === 1 ? "coin" : "coins"}`;
       el("boat").setAttribute("transform", `translate(${[92, 249, 416][turn]} 87)`);
       el("line").textContent = line;
+      el("source").textContent = source;
       const finished = turn === turns.length;
       buttons.forEach((button, index) => {
         button.hidden = finished;
@@ -173,7 +175,7 @@
     }
 
     async function dialogue(choice) {
-      if (!enabled) return choice.line;
+      if (!enabled) return { line: choice.line, source: "local" };
       try {
         const signal = AbortSignal.timeout(8000);
         if (!window.O4O2) {
@@ -187,15 +189,20 @@
           });
         }
         client ??= window.O4O2.connect(TASK_ID.trim());
-        const { outputText, neutralFallback } = await client.run(`${places[turn]}. ${choice.cue}`, {
+        const { outputText, neutralFallback, source = "shared-pool" } = await client.run(`${places[turn]}. ${choice.cue}`, {
           autoAuthorize: false, maxTokens: 240, signal
         });
         const line = typeof outputText === "string" ? outputText.trim() : "";
-        if (!neutralFallback && line && line.length <= 120 && !/[\r\n<>{}]/.test(line)) return line;
-      } catch {
-        // The crossing continues with the line for this exact choice.
+        if (!neutralFallback && source !== "fallback" && line && line.length <= 120 && !/[\r\n<>{}]/.test(line)) {
+          return { line, source };
+        }
+        return { line: choice.line, source: "fallback · No usable reply" };
+      } catch (error) {
+        const reason = error?.status === 413 ? "413 · Cue too large" :
+          error?.code === "trial_cap_exhausted" ? "429 · Trial limit reached" :
+          error?.status === 429 ? "429 · Pool busy" : "Dialogue unavailable";
+        return { line: choice.line, source: "fallback · " + reason };
       }
-      return choice.line;
     }
 
     // The next choice (or replay) can appear under the same pointer immediately.
@@ -212,13 +219,14 @@
       const choice = turns[turn][index];
       for (const button of buttons) button.disabled = true;
       el("line").textContent = "Nell listens…";
+      el("source").textContent = "";
 
       // Settle the fare and move the ferry before asking Nell to speak.
       coins -= choice.cost;
       turn++;
-      const line = await dialogue(choice);
+      const { line, source } = await dialogue(choice);
       busy = false;
-      render(line);
+      render(line, source);
     }
 
     buttons.forEach((button, index) => {

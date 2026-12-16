@@ -4,7 +4,7 @@ Sort a bug report on GitHub Pages or let a player bargain with a ferry keeper. [
 
 ```js
 import O4O2 from "https://4o2.org/v1/4o2.mjs"
-const { outputText } = await O4O2.ask("Reply as a ferryman.", "Can I sing?", { fallback: "One verse will do." })
+const { outputText, source } = await O4O2.ask("Reply as a ferryman.", "Can I sing?")
 ```
 
 - **Web and games.** Use the browser SDK for static HTML, GitHub Pages, itch.io HTML5, Godot Web and Unity WebGL. Keep a Roblox Run Key on the game server.
@@ -23,6 +23,10 @@ const { outputText } = await O4O2.ask("Reply as a ferryman.", "Can I sing?", { f
 **If `4o2.org` goes offline**, the starters still work with manual tags, written dialogue and local take logging. [Run the blackout drill or self-host the classifier and dialogue tasks](escape-hatch/) on Node 20+ or a Cloudflare Worker.
 
 ## Try a starter
+
+Open [Summarize a note](examples/00-five-line-quickstart.html) on localhost or a hosted page. A blank ID uses `O4O2.ask()` for a signed draft without registration. A browser quickstart ID uses `O4O2.connect(taskId).run(input)`. The preview takes the first sentence on the device.
+
+Drafts allow 1,024 characters for `task` and 4,096 for `input`. Count Unicode code points. The current gateway code limits the signed `POST /v1/instant` to 32,768 UTF-8 bytes, including the proof and encoded payload. Older deployments can enforce 8,192 UTF-8 bytes, so multibyte text can hit the byte limit first. On `413`, offer to shorten the note. On `429`, keep it and respect any retry hint. Display the result’s `source` so readers can tell `shared-pool`, `local` (including engine names like `local-ollama`) and `fallback` apart.
 
 Open a starter's `index.html` directly for offline use. To serve the pages locally, run this from the repository root and open the [feedback editor](http://127.0.0.1:8000/examples/github-pages-text-classifier/), [the ferry](http://127.0.0.1:8000/examples/itchio-html5-npc-dialogue/) or [the field session](http://127.0.0.1:8000/examples/local-first-delegation/).
 
@@ -47,18 +51,22 @@ npx --yes create-4o2@latest --where browser --name note-summary --task "Summariz
 
 The agent can also send one `POST https://4o2.org/v1/dev/quickstart` from a trusted machine. Keep the owner token and any server Run Key private. [HTTP setup and task edits](https://4o2.org/docs/setup.md)
 
-New tasks default to `open-horizon` (OH/1). Code and formatting are allowed. Each call has limits, and all keys and player seats draw on the same app budget.
+New tasks default to `open-horizon` (OH/1). Chat accepts 1–1,024 messages within a 2,016,384-byte request. The default input budget is 2 MB (2,000,000 bytes). Individual tasks can set lower limits. All keys and player seats draw on the same app budget.
 
-For the [summary example](examples/00-five-line-quickstart.html), load `https://4o2.org/v1/4o2.js` and use the public ID.
+Keep the task instructions with your project. The default 72-hour TTL applies to unclaimed empty shells. The current cleanup code preserves configured tasks. Older deployments can remove an unclaimed app with a task if it has no grants or receipts. Verify the task before shipping.
+
+For a browser quickstart task, load `https://4o2.org/v1/4o2.js` and use the public ID. For web projects created through `/register`, use both public IDs with `O4O2.connect({ appId, taskId })`. This avoids `403 slot_denied` in older one-ID examples.
 
 ```js
 const ai = O4O2.connect("your-task-id");
 button.onclick = async () => {
   try {
     const result = await ai.run(note.value);
-    summary.textContent = result.outputText;
-  } catch {
-    summary.textContent = "Your note is still here. Try again later.";
+    const source = result.neutralFallback ? "fallback" : result.source ?? "shared-pool";
+    summary.textContent = source + " · " + result.outputText;
+  } catch (error) {
+    summary.textContent = error.status === 413 ? "413 · Shorten the note." :
+      error.status === 429 ? "429 · Pool busy. Try later." : "Your note is still here.";
   }
 };
 ```
@@ -85,11 +93,14 @@ const decision = await flow.step({ text: "Export fails.", approvedExcerpt: "Expo
 
 Ignore `superseded` decisions and keep the draft on failure. `outbound: "none"` blocks delegation. `outbound` controls the evidence sent to the client. Choose the client's `localPolicy` separately.
 
-For [local models and paired devices](skills/4o2-connect/SKILL.md#local-models-and-paired-devices), the owner must first opt a compatible `t1-lite` task into **public** instructions and output rules with `localBrowserAi: true`. The SDK reads `/v1/tasks/:taskId/local-spec?v=2`. A quickstart or `plan --local-only` alone does not enable local inference.
+**When input must never fall back to the cloud**, set `localPolicy: 'local-only'` and handle failure on the device. The default `auto` can send input to the cloud. For offline use, bundle the SDK and instructions, configure a trusted local engine and use `O4O2.ask(task, input, { localPolicy: 'local-only' })`.
+
+For [local models and paired devices](skills/4o2-connect/SKILL.md#local-models-and-paired-devices) with a registered ID, the owner must first opt a compatible `t1-lite` task into **public** instructions and output rules with `localBrowserAi: true`. The SDK reads `/v1/tasks/:taskId/local-spec?v=2`. A quickstart or `plan --local-only` alone does not enable local inference.
 
 - Start an installed Ollama model and call `O4O2.configureLocal({ kind: "ollama", model: "qwen2.5:7b", localPolicy: "local-only" })` before connecting. For a trusted OpenAI-compatible local server, use `kind: "openai-compat"` with the installed model ID and `baseUrl: "http://127.0.0.1:8080"`.
 - Alternatively, pair a trusted `4o2-drive.v1` companion using `O4O2.pairDevice(codeFromUser)`. Keep the code private. Show `O4O2.listPairedDevices()` and let the user forget a device with `O4O2.unpairDevice(deviceId)`. Use an external model that supports Chinese for `zh`. The Chrome adapter skips `zh` tasks and Han-only input.
-- Use `O4O2.connect(taskId, { localPolicy: "local-only" })` for a single-turn text `run()` without cloud inference. The SDK, public specification and engine can still require network access. Check `result.source` and keep a bundled fallback. The default `auto` allows cloud fallback. `cloud-only` bypasses local execution. For built-in adapters, **`stream()` is cloud-only** and rejects with `local_unavailable` under `local-only`.
+- Drive’s pinned WebTransport leaf certificate lasts about 13 days. Rotation can start with under 48 hours remaining or earlier after address changes. Re-pair pinned clients with a fresh trusted code after rotation.
+- Use `O4O2.connect(taskId, { localPolicy: "local-only" })` for a single-turn text `run()` without cloud inference. The SDK, public specification and engine can still require network access. Check `result.source` and keep a bundled fallback. `cloud-only` bypasses local execution. For built-in adapters, **`stream()` is cloud-only** and rejects with `local_unavailable` under `local-only`.
 
 ## Pick your platform
 
@@ -112,7 +123,7 @@ Use one bounded call per click, game turn or installation event. Keep a local fa
 
 - **About.** 4O2 is lightweight infrastructure for sharing small AI tools and games. Reach the team at [contact@4o2.org](mailto:contact@4o2.org).
 - **Shared tier.** 4O2 charges no fees or revenue share. Tips, ordinary ads and one-time paid games and tools are welcome. Keep 4O2 capacity out of per-call charges, paid AI subscription tiers and API resale.
-- **Privacy.** 4O2 retains no inference prompts, images, outputs or raw IP addresses. For remote runs, the model provider receives the input and applies its own retention policy. Users can opt into cross-device saves or share a nickname or locale. [Privacy](https://4o2.org/privacy)
+- **Privacy.** Registration stores task instructions. Use a signed draft to keep the instructions in your app without creating a hosted task. For remote runs, the model provider receives the input and applies its own retention policy. Users can opt into cross-device saves or share a nickname or locale. [Privacy](https://4o2.org/privacy)
 - **Self-hosting.** The [MIT-licensed `escape-hatch/`](escape-hatch/) serves `/v1/run` and `/v1/chat/completions` with your task IDs and provider. Switch the server URL and credentials, or proxy browser calls through your backend. [CLI `eject`](packages/4o2-cli/README.md#leave-anytime-eject--self-hosting) includes a minimal browser client for buffered text, labels and basic JSON. Streaming, delegation, local runtimes, pairing and hosted saves need separate replacements. The [blackout drill](test/escape-hatch.test.mjs) blocks the domain and all subdomains, then checks the classifier, ferry and both servers.
 - **Limits.** URL-free tasks use the limited no-per-call-cost pool. By default it is exempt from app-level minute and day thresholds, with up to 32 concurrent runs per device grant and separate upstream limits. New apps on enforced routes start at 60 requests per rolling minute and 250,000 usage units per UTC day. On `429`, use a local fallback or wait for `Retry-After` when supplied. [Gateway limits](https://4o2.org/docs/ai-guide.md#bursts-and-capacity)
 
@@ -122,7 +133,7 @@ Use one bounded call per click, game turn or installation event. Keep a local fa
 
 | File | Exercise |
 | --- | --- |
-| [Silent quickstart](examples/00-five-line-quickstart.html) | Run with one task ID or use localhost auto-setup. Compare a hosted summary with a device-only preview. |
+| [Summary quickstart](examples/00-five-line-quickstart.html) | Try a signed draft, a registered task or an on-device preview. |
 | [Tide × Origami](examples/openprocessing-tide-origami/) | Paste a p5.js sketch into OpenProcessing. Preset choices drive a drawing with a local fallback. |
 | [Local hook](examples/01-single-html-local-hook.html) | Count words on the device using `preferLocal`. |
 | [Manual PKCE and DPoP](examples/02-passkey-pkce-dpop.html) | Register the exact callback URL displayed in the page. Inspect one redirect, signed inference and numeric feedback submission. This low-level example keeps the grant in memory for one page visit. |

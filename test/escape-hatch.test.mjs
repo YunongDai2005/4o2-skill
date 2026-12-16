@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { once } from "node:events";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import { runInNewContext } from "node:vm";
 import { mount } from "./helpers/starter.mjs";
 
 const tasks = JSON.parse(readFileSync(new URL("../escape-hatch/tasks.example.json", import.meta.url), "utf8"));
@@ -13,6 +14,25 @@ const groq = "https://api.groq.com/openai/v1/chat/completions";
 const usage = { prompt_tokens: 11, completion_tokens: 2, total_tokens: 13 };
 const answer = (content, finish_reason = "stop") => Response.json({
   choices: [{ message: { role: "assistant", content }, finish_reason }], usage,
+});
+
+test("browser cutover labels self-hosted replies and passes status to the starter", async () => {
+  const guide = readFileSync(new URL("../escape-hatch/README.md", import.meta.url), "utf8");
+  const snippet = guide.match(/```js\n([\s\S]*?)\n```/)[1];
+  const statuses = [200, 413, 429];
+  const client = runInNewContext("let client;\n" + snippet + "\nclient", {
+    TASK_ID: "feedback-tags",
+    async fetch(path, init) {
+      assert.equal(path, run);
+      assert.deepEqual(JSON.parse(init.body), { taskId: "feedback-tags", input: "A note", maxTokens: 80 });
+      const status = statuses.shift();
+      return status === 200 ? Response.json({ outputText: "bug" }) : new Response(null, { status });
+    },
+  });
+  const call = () => client.run("A note", { maxTokens: 80 });
+  assert.deepEqual(structuredClone(await call()), { outputText: "bug", source: "self-hosted" });
+  await assert.rejects(call(), { status: 413 });
+  await assert.rejects(call(), { status: 429 });
 });
 
 // Nothing leaves the test process. Keep a ledger even when the caller catches an error.
@@ -143,6 +163,9 @@ for (const runtime of ["Worker", "Node HTTP"]) {
     assert.equal(models.object, "list");
     assert.deepEqual(models.data.map(model => model.id), ["feedback-tags", "last-ferry"]);
     assert.deepEqual(tasks["feedback-tags"].labels, ["bug", "feature", "question"]);
+    for (const path of ["/v1/instant", "/v1/responses"]) {
+      await expectError(await send(path, {}), 404, "not_found");
+    }
     assert.equal(network.upstream.length, 0);
 
     for (const path of [run, chat]) {

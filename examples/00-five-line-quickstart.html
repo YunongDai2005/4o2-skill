@@ -5,43 +5,65 @@
 <title>Summarize a note · 4O2 quickstart</title>
 <body style="font: 1rem/1.6 system-ui,sans-serif; max-width: 40rem; margin: 3rem auto; padding: 0 1rem">
   <h1>Summarize a note</h1>
-  <p>On localhost, leave the task ID empty. A hosted summary uses the shared pool. The preview stays on this device.</p>
-  <label>Task ID <input id="task" placeholder="Optional on localhost"></label>
-  <p><label>Your note<br><textarea id="note" rows="4" maxlength="12000">The reading room closes at eight on Thursdays. The other days it closes at six.</textarea></label></p>
+  <p>Leave the task ID blank for a signed draft of up to 4,096 characters. Summarizing can send your note to the shared pool. The preview stays on this device.</p>
+  <label>Task ID <input id="task" placeholder="Optional for a draft"></label>
+  <p><label>Your note<br><textarea id="note" rows="4" style="width: 100%; box-sizing: border-box">The reading room closes at eight on Thursdays. The other days it closes at six.</textarea></label></p>
   <button id="run">Summarize with 4O2</button>
   <button id="preview">Preview first sentence on device</button>
   <span id="attribution"></span>
-  <p id="output" role="status"></p>
-  <script src="https://4o2.org/4o2.js"></script>
+  <div role="status">
+    <p id="output" style="overflow-wrap: anywhere"></p>
+    <small id="source"></small>
+  </div>
+  <script src="https://4o2.org/v1/4o2.js"></script>
   <script>
     const el = id => document.getElementById(id);
+    const draftLimit = 4096;
     let client, lastId;
+    function show(message, source = "") {
+      el("output").textContent = message;
+      el("source").textContent = source;
+    }
     el("run").onclick = async () => {
-      const taskId = el("task").value.trim(), text = el("note").value.trim();
-      if (!text) { el("note").focus(); return; }
+      if (el("run").disabled) return;
+      const taskId = el("task").value.trim(), text = el("note").value;
+      if (!text.trim()) { show("Enter a note first."); el("note").focus(); return; }
+      // Bound the allocation before counting Unicode code points.
+      if (!taskId && (text.length > 2 * draftLimit || [...text].length > draftLimit)) {
+        show("Shorten the note to 4,096 characters or supply a task ID.");
+        return;
+      }
       el("run").disabled = el("preview").disabled = true;
+      show("", "Summarizing…");
       try {
-        if (!client || lastId !== taskId) {
-          // Omit attribution to leave the space beside the action empty.
-          client = O4O2.connect({
-            ...(taskId ? { taskId } : { task: "Summarize the note in one concise sentence." }),
-            attribution: "#attribution",
-          });
-          lastId = taskId;
+        if (typeof O4O2 === "undefined") { show("4O2 is unavailable. Try the on-device preview."); return; }
+        let result;
+        if (!taskId) {
+          result = await O4O2.ask("Summarize the note in one concise sentence.", text);
+        } else {
+          if (!client || lastId !== taskId) {
+            client = O4O2.connect(taskId, { attribution: "#attribution" });
+            lastId = taskId;
+          }
+          result = await client.run(text);
         }
-        const r = await client.run(text);
-        el("output").textContent = r.outputJson?.summary ?? r.outputText;
+        const summary = result.outputJson?.summary ?? result.outputText;
+        if (result.neutralFallback || typeof summary !== "string" || !summary.trim()) {
+          show("No summary available. Try the on-device preview.", "fallback");
+        } else show(summary, result.source ?? "shared-pool");
       } catch (error) {
-        if (error.code === "access_denied") el("output").textContent = "Canceled. Your note is still here.";
-        else if (error.status === 429) {
-          el("output").textContent = "Shared capacity is busy. " + (error.retryAfterSeconds ?
-            "Retry in " + error.retryAfterSeconds + " seconds, or preview on this device." : "Try later or preview on this device.");
-        } else el("output").textContent = error.message;
+        if (error?.code === "access_denied") show("Canceled. Your note is still here.");
+        else if (error?.status === 413) show("413 · Request too large. Shorten the note or preview it on this device.");
+        else if (error?.status === 429) {
+          const wait = error.retryAfterSeconds ? "Retry in " + error.retryAfterSeconds + " seconds." : "Try later.";
+          show("429 · Capacity or quota reached. " + (error.retryable === false ? "" : wait + " ") + "Preview on this device.");
+        } else show(error?.message || "No summary available. Try the on-device preview.");
       } finally { el("run").disabled = el("preview").disabled = false; }
     };
     el("preview").onclick = () => {
       const text = el("note").value.trim();
-      el("output").textContent = text.split(/(?<=[.!?。！？])/u)[0] || "Enter a note first.";
+      if (!text) return show("Enter a note first.");
+      show(text.split(/(?<=[.!?。！？])/u)[0], "local");
     };
   </script>
 </body>

@@ -14,7 +14,9 @@ The drill rejects requests to `4o2.org` and every subdomain with `ENOTFOUND`. It
 
 ## What moves with these tasks
 
-This example handles bounded Run and Chat requests for text and labels. Switch the origin and credentials, and adapt browser calls as shown below. Keep a reachable provider or a working local engine. The separate CLI `eject` command generates its own server and minimal browser client. Neither path replaces full SDK streaming, delegation, device pairing or cloud saves.
+This example handles bounded Run and Chat requests for text and labels. Switch the origin and credentials, and adapt browser calls as shown below. Keep a reachable provider or a working local engine.
+
+The CLI `eject` command generates a separate server and minimal browser client. Keep the original instructions for export. A task ID alone cannot restore them. Both servers support `/v1/run` and `/v1/chat/completions`. Neither serves `/v1/responses` or signed drafts. This Worker reports usage fields and buffers generation before emitting SSE. The CLI export supports buffered calls only. Delegation, device pairing and cloud saves need separate implementations.
 
 ## Server cutover
 
@@ -58,8 +60,8 @@ client ??= {
       method: "POST", signal, headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ taskId: TASK_ID, input, maxTokens }),
     });
-    if (!response.ok) throw new Error("Task unavailable");
-    return response.json();
+    if (!response.ok) throw Object.assign(new Error("Task unavailable"), { status: response.status });
+    return { ...await response.json(), source: "self-hosted" };
   },
 };
 ```
@@ -68,6 +70,6 @@ client ??= {
 
 - Node accepts `HOST` and `PORT`. Set `SELF_HOST_RUN_KEY` before binding a network interface or forwarding traffic to loopback. Browser origins are denied by default. `ALLOWED_ORIGINS` accepts comma-separated exact origins such as `http://127.0.0.1:8000`. CORS alone cannot authenticate a caller.
 - Set `UPSTREAM_BASE_URL` and `UPSTREAM_MODEL` in Node’s environment or Wrangler’s `vars`. Defaults are `https://api.groq.com/openai/v1` and [`openai/gpt-oss-20b`](https://console.groq.com/docs/models). For [OpenAI](https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create) or [OpenRouter](https://openrouter.ai/docs/quickstart), use `https://api.openai.com/v1` or `https://openrouter.ai/api/v1` with a model and key for that provider.
-- Requests are limited to 65,536 bytes. Each task caps input bytes and output tokens. Chat accepts 1–24 user/assistant text turns ending in a user turn. Only the task supplies system instructions. Streams are buffered for validation.
+- This template limits requests to 65,536 bytes. Each task caps input bytes and output tokens. Chat accepts 1–24 user/assistant text turns ending in a user turn. Only the task supplies system instructions. Oversized input returns `413`. Upstream failures, including provider throttling, return `502 upstream_failure`. A proxy can also enforce its own quota and return `429`.
 - Run returns `outputText` and, for labels, `outputLabel`. Chat returns `choices[0].message.content`. A quoted `"Bug."` becomes `bug`. `Sure! Bug` returns HTTP 502 with `invalid_output` in Run’s `error` or Chat’s `error.code`.
 - The handler stores no prompts or replies. Check your host’s logging and your provider’s retention and costs. Receipt IDs are local to each request. Hosted grants, saves, quotas and retry deduplication are outside this template.

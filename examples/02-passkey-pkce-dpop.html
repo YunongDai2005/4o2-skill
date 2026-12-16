@@ -217,9 +217,12 @@
       try {
         if (Date.now() >= expiresAt) throw new Error('The grant has expired.');
         const output = await client.run(slotId, { input }, { grantToken, dpopSigner: signer.sign });
-        result.textContent = JSON.stringify(output, null, 2);
+        const source = output.neutralFallback ? 'fallback' : output.source ?? 'shared-pool';
+        result.textContent = source + '\n' + JSON.stringify(output, null, 2);
       } catch (error) {
-        result.textContent = error.status === 429 ? 'Shared capacity is busy. ' + (error.retryAfterSeconds ?
+        result.textContent = error.status === 413 ? '413 · Request too large. Shorten the input.' :
+          error.code === 'trial_cap_exhausted' ? '429 · Trial limit reached.' :
+          error.status === 429 ? '429 · Shared capacity is busy. ' + (error.retryAfterSeconds ?
           'Retry in ' + error.retryAfterSeconds + ' seconds.' : 'Try again later.') : error.message;
         if (error.status === 401 || Date.now() >= expiresAt) {
           connection = undefined;

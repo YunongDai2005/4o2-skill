@@ -201,7 +201,7 @@ test("an in-flight suggestion cannot overwrite a new note, take, local policy or
   }
 });
 
-test("CLI 0.2.6 keeps planning offline and only adds outboundPolicy on request", () => {
+test("CLI keeps planning offline and only adds outboundPolicy on request", () => {
   const tool = fileURLToPath(new URL("packages/4o2-cli/bin/4o2.mjs", root));
   function cli(...args) {
     const result = spawnSync(process.execPath, [tool, ...args], { cwd: root, encoding: "utf8" });
@@ -228,7 +228,16 @@ if (existsSync(new URL("workers/edge-app/public/4o2.mjs", companion))) {
     const dir = "packages/4o2-cli/";
     const differences = mirrorDifferences();
     const editorial = ["skills/4o2-connect/SKILL.md", dir + "README.md", dir + "package.json"];
-    assert.deepEqual(differences.filter(path => !editorial.includes(path)), []);
+    const bin = dir + "bin/4o2.mjs";
+    const runtimeDiffs = differences.filter(path => !editorial.includes(path));
+    if (runtimeDiffs.length) {
+      // During mirror sync only the added static ask() matcher may differ.
+      // The release check still requires identical bytes, including this line.
+      assert.deepEqual(runtimeDiffs, [bin]);
+      const previous = readFileSync(new URL(bin, companion), "utf8");
+      const matcher = String.raw`\bO4O2\s*\.\s*ask\s*\(|`;
+      assert.ok(read(bin).replace(matcher, "") === previous, "Unexpected CLI runtime difference");
+    }
     if (differences.length) t.diagnostic("Sync before release: " + differences.join(", "));
     function runtime(base) {
       const { description, keywords, ...manifest } = JSON.parse(readFileSync(new URL(dir + "package.json", base), "utf8"));
@@ -248,3 +257,28 @@ if (existsSync(new URL("workers/edge-app/public/4o2.mjs", companion))) {
     assert.match(calls[0].options.operationId, /^[0-9a-f-]{36}$/);
   });
 }
+
+test("the field log reports local, pool and fallback sources including wrapped SDK errors", async t => {
+  for (const [reply, expected] of [
+    [good, "shared-pool"], [{ ...good, source: "local-ollama" }, "local-ollama"],
+    [{ ...good, source: "fallback" }, "fallback"],
+    [{ status: 413 }, "fallback · 413"], [{ status: 429 }, "fallback · 429"],
+  ]) {
+    // The SDK resolves a rejected run as a fallback decision with an error.
+    const delegate = options => {
+      const flow = mockDelegate(options);
+      return { ...flow, step: observation => flow.step(observation).catch(error => ({ status: "fallback", error })) };
+    };
+    const { nodes: n, calls } = open(t, { delegate, run() {
+      if (reply.status) throw reply;
+      return reply;
+    } });
+    const note = n.note.value;
+    policy(n, "allow");
+    await n.suggest.onclick();
+    assert.ok(n.status.textContent.startsWith(expected));
+    assert.equal(n.pair.hidden, expected.startsWith("fallback"));
+    assert.equal(n.note.value, note);
+    assert.equal(calls.length, 1);
+  }
+});

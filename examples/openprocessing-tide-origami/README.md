@@ -5,7 +5,7 @@ Choose a current and a fold. The sketch sends two preset words to 4O2 and draws 
 ## Paste into OpenProcessing
 
 1. Create a p5.js sketch and replace its code with [`sketch.js`](sketch.js). The placeholder task ID runs the local version.
-2. At [4o2.org/register](https://4o2.org/register), open **Create a task directly**. Use **Tide × Origami** as the name, leave the URL blank, and paste the Task Prompt below. Copy the public task ID to `TASK_ID` near the top of `sketch.js`.
+2. At [4o2.org/register](https://4o2.org/register), open **Create a task directly**. Use **Tide × Origami** as the name, leave the URL blank, and paste the Task Prompt below. Copy the public `appId` and `taskId` from the web example into `APP_ID` and `TASK_ID` near the top of `sketch.js`. For a browser quickstart task, leave `APP_ID` blank.
 3. Run the sketch and choose a chip. The sketch loads the SDK on the first hosted action and calls it silently. A busy pool, failed request, or invalid result leaves a complete local drawing. Forks meant for publication should use their own task ID.
 
 The direct form creates a light task that can return JSON as text. The sketch accepts that response or the structured JSON response, and checks the parameters before drawing. For gateway-side schema validation, claim the registered project in [Developers](https://4o2.org/dev), edit its first task, select **Structured JSON**, paste the JSON Schema below, and set **Max output tokens** to **512**. Keep the project URL blank and keep the same public task ID. The [task management API](https://4o2.org/docs/ai-guide.md#2-register-a-task-slot-post-v1devappsappidslots) can apply the same edit using the private setup file's owner token.

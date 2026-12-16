@@ -193,7 +193,8 @@
     return words?.some(word => word.startsWith("take ")) ? words.join(" ") : null;
   }
 
-  function verify({ outputJson: proposal }, observation) {
+  function verify({ outputJson: proposal, source }, observation) {
+    if (source === "fallback") return false;
     const text = outbound(observation.note, observation);
     const mentioned = new Set([...text.matchAll(/\btake +(\d+)\b/gi)].map(match => Number(match[1])));
     function usable(id) {
@@ -203,7 +204,7 @@
     if (!proposal || Object.keys(proposal).length !== 2 || !usable(proposal.picture) || !usable(proposal.audio)) {
       return { ok: false, reason: "check_sources" };
     }
-    return { ok: true, value: { picture: proposal.picture, audio: proposal.audio } };
+    return { ok: true, value: { picture: proposal.picture, audio: proposal.audio, source } };
   }
 
   function entry(take) {
@@ -328,12 +329,17 @@
       const calls = flow.stats().cloudCalls;
       el("count").textContent = calls + (calls === 1 ? " model call" : " model calls");
       if (requested !== revision || result.status === "superseded") return;
-      if (result.status !== "delegated") throw new Error("No verified proposal");
+      if (result.status !== "delegated") throw result.error ?? new Error("No verified proposal");
       el("pair").textContent = "Picture · Take " + label(result.value.picture) + "   /   Audio · Take " + label(result.value.audio);
       el("pair").hidden = false;
-      el("status").textContent = "Suggested edit only. Review the sources before changing your log.";
-    } catch {
-      if (requested === revision) el("status").textContent = "No verified edit. Your note and tag are intact. Choose a tag by hand.";
+      const source = result.value.source ?? (result.source === "local" ? "local" : "shared-pool");
+      el("status").textContent = source + " · Review the suggested edit before changing your log.";
+    } catch (error) {
+      if (requested !== revision) return;
+      const reason = error?.status === 413 ? "413 · Shorten the note." :
+        error?.code === "trial_cap_exhausted" ? "429 · Trial limit reached." :
+        error?.status === 429 ? "429 · The pool is busy." : "No verified edit.";
+      el("status").textContent = "fallback · " + reason + " Your note and tag are intact. Choose a tag by hand.";
     } finally {
       if (requested === revision) el("suggest").disabled = false;
     }
