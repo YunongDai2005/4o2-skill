@@ -20,14 +20,16 @@ For a static file load `<script src="https://4o2.org/4o2.js"></script>` and call
 
 ## Terminal
 
-Use Node 22 or newer. From a new folder, create an editable example or run a single call.
+For a standalone example save https://4o2.org/tools/starter.html as note.html. It opens offline. The button sends the note to the shared service on request.
+
+For the command line, save https://4o2.org/tools/setup.mjs in a new folder. Use Node 22 or newer.
 
 ```sh
-npx create-4o2@2 init note.html
-npx create-4o2@2 ask "Write a short title." "A boat at dusk."
+node setup.mjs init note.html
+node setup.mjs ask "Write a short title." "A boat at dusk."
 ```
 
-A saved copy of https://4o2.org/tools/setup.mjs supports the same commands with `node setup.mjs`. Check the process exit status. Report what you actually ran and which destination responded.
+The generated page matches the direct download. Check the process exit status. Report what you actually ran and which destination responded.
 
 ## HTTP and raw files
 
@@ -37,11 +39,26 @@ A private capability has an operator-selected name and token. Keep the token in 
 
 For a strict project limit, use `fund(name, credits, {token})` from the full module. Pass the returned `channel` with the same token on invokes. Use `balance(name, channel, {token})` to inspect it and `close(name, channel, {token})` after all calls settle. Keep unfinished files separate until EOF.
 
-A 409 can mean an operation was already admitted. A 429 means capacity is unavailable. A transport error can follow a billable dispatch. Use an operation ID and check the receipt before considering a new call. Avoid automatic retries.
+A 409 can mean an operation was already admitted. A 429 means capacity is unavailable. A transport error can follow a billable dispatch. On text failure check `error.op`. For a file, create `op` with `operation()` before starting and pass it with the options. Check the receipt before considering a new call. Avoid automatic retries.
 
 ## Local choice
 
-For a trusted device, use `4o2-drive pair` and keep the private code in memory. Import `drive` and `hybrid` from https://4o2.org/drive.mjs. Run `await hybrid(drive(code), task, input)`. The default uses loopback HTTP. Choose `drive(code, "wt")` for the paired WebTransport listener. A second attempt in the shared pool requires the user’s permission for that text turn and `{ allowCloud: true }`. Leave it off for confidential input. Never replay a binary action this way.
+Use the matching V2 source build and a trusted local engine. Start `4o2-drive serve --confirm` in a terminal. For a native action run `node setup.mjs --local ask "Write a title." < note.txt` with Drive on PATH. No pairing file is needed.
+
+For a web app use a trusted HTTPS or loopback origin. Add its exact origin with `--allow-origin` when needed. Offer an explicit link action and display the six digits. The owner compares the exact site and number in Drive, then presses Return there. Use `restore()` on later visits. It reads only this origin’s IndexedDB.
+
+```js
+const { attach, restore, forget } = await import("https://4o2.org/link.mjs")
+const send = await restore() ?? await attach("", {
+  confirm: digits => statusLine.textContent = digits
+})
+// In a separate send action, after reviewing the destination and input
+const reply = await ask(task, input, { send, signal })
+```
+
+Keep `link.mjs`, `drive.mjs` and `4o2.mjs` together for offline loading. If HTTPS to loopback is blocked, serve the app from a trusted loopback server. For another device, use `4o2-drive invite --origin https://app.example` with the correct LAN address. Pass the one-use invitation privately to `attach(invite)` within two minutes. This path needs browser permission and pinned WebTransport to that IPv4 address. Never send invitations in a URL or to the gateway. A stored link follows routine certificate renewals. If a remote route or its pin window is lost, ask for a new invitation. Offer `forget()` here and `4o2-drive rotate-token` for device-wide revocation.
+
+For a manual V2 code, use `drive(code)` from https://4o2.org/drive.mjs for this session. A second attempt in the shared pool requires the user’s permission for that text turn and `hybrid(send, task, input, { allowCloud: true })`. Leave it off for confidential input. Never replay a binary action this way.
 
 ## Optional modules
 

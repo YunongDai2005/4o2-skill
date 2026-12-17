@@ -6,7 +6,7 @@
   "engines": { "node": ">=22" },
   "scripts": {
     "test": "node --test test/*.test.mjs",
-    "build": "node --check tools/setup.mjs && node --check sdk/4o2.js && node --check sdk/4o2.mjs && node --check sdk/bytes.mjs && node --check sdk/drive.mjs && node --check sdk/zerosum.mjs && node --check sdk/prefix.mjs && node --check sdk/q1.mjs && node --check packages/4o2-cli/bin/4o2.mjs",
+    "build": "node --check tools/setup.mjs && node --check sdk/4o2.js && node --check sdk/4o2.mjs && node --check sdk/bytes.mjs && node --check sdk/drive.mjs && node --check sdk/link.mjs && node --check sdk/zerosum.mjs && node --check sdk/prefix.mjs && node --check sdk/q1.mjs && node --check packages/4o2-cli/bin/4o2.mjs",
     "check:mirrors": "node scripts/check-mirrors.mjs"
   }
 }

@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<title>Field notes · 4O2</title>
+<style>
+body{max-width:33rem;margin:9vh auto;padding:1rem;font:1rem/1.45 system-ui;color:#18332c;background:#f5f6f1}
+textarea,button{display:block;box-sizing:border-box;border:1px solid #b6c5b9;font:inherit;border-radius:.4rem;padding:.65rem 1rem;margin:.6rem 0}
+textarea{width:100%;min-height:7rem}button{background:#195b4c;color:white;cursor:pointer}p{font-size:.9rem}output{font:1.4rem Georgia,serif;overflow-wrap:anywhere}
+</style>
+<h1>Field notes</h1>
+<label>Note <textarea id="note">The tide came in at noon.</textarea></label>
+<button id="go">Give it a title</button>
+<p>A model provider receives the note when you click.</p>
+<output id="result"></output>
+<script>(()=>{function y(){return Date.now()+"."+crypto.randomUUID()}function g(n,a){let t=new URL(n);if(!/^[a-z][a-z0-9_-]{0,47}$/.test(a)||t.origin!==n||!(t.protocol==="https:"||t.protocol==="http:"&&["127.0.0.1","[::1]","localhost"].includes(t.hostname)))throw Error("Invalid target");return n+"/v2/"}async function E(n,a,t,s,{base:l="https://4o2.org",token:p,signal:c,op:o,channel:f,mode:u,type:r,credit:i}){let e={};p&&(e.Authorization="Bearer "+p),r&&(e["Content-Type"]=r),t==="POST"&&(o??=y()),o&&(e["Idempotency-Key"]=o),f&&(e["X-4O2-Channel"]=f),u&&(e["X-4O2-Mode"]=u),i!==void 0&&(e["X-4O2-Credit"]=String(i));let m={method:t,headers:e,body:s,signal:c,duplex:"half",redirect:"error",credentials:"omit",referrerPolicy:"no-referrer"},h=await fetch(g(l,a)+n+"/"+a,m).catch(d=>{throw o&&d instanceof Error&&Object.assign(d,{op:o}),d});if(!h.ok)throw await h.body?.cancel(),Object.assign(Error("4O2 "+h.status),{status:h.status,op:o});return h}var w=(n,a,t={})=>E("invoke",n,"POST",a,t);async function x(n,a,{onText:t,send:s=w,name:l="text",...p}={}){let c=await s(l,JSON.stringify([n,a]),{...p,type:"application/json"}),o=c.headers.get("x-4o2-operation");try{return{outputText:await O(c,t),op:o}}catch(f){throw o&&f instanceof Error&&Object.assign(f,{op:o}),f}}async function O(n,a){let t=n.headers.get("content-type")?.startsWith("application/x-ndjson"),s="",l="",p="",c=!1,o=0;function f(r){if(c)throw Error("Extra text event");if(!t&&r.trim()==="[DONE]"){c=!0;return}let i=JSON.parse(r);if(i.error)throw Error("Provider error");let e=t?i.message?.content:i.choices?.[0]?.delta?.content;typeof e=="string"&&e&&(p+=e,a?.(e)),t&&i.done===!0&&(c=!0)}function u(r){t?r.trim()&&f(r):r.startsWith("data:")?l+=r.slice(5)+`
+`:!r&&l&&(f(l),l="")}if(await n.body?.pipeThrough(new TextDecoderStream("utf-8",{fatal:!0})).pipeTo(new WritableStream({write(r){if((o+=r.length)>1048576)throw Error("Text limit");s+=r;let i=s.split(/\r\n|\r|\n/);s=i.pop()??"",r.endsWith("\r")&&(s=i.pop()+"\r");for(let e of i)u(e)}})),u(s.trimEnd()),u(""),!c||!p.trim())throw Error("Incomplete text stream");return p}globalThis.O4O2={ask:x};})();
+</script>
+<script>
+const go=document.querySelector('#go'), result=document.querySelector('#result');
+go.onclick=async()=>{
+  go.disabled=true;
+  result.textContent='';
+  try {
+    const note=document.querySelector('#note').value;
+    await O4O2.ask("Write a short title.",note,{onText:s=>result.textContent+=s});
+  } catch (e) {
+    result.textContent=e.status===429 ? "The shared pool is busy. Your note is still here." : "Title unavailable. Your note is still here.";
+  }
+  finally {go.disabled=false}
+};
+</script></html>

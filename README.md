@@ -25,10 +25,14 @@ node tools/setup.mjs init note.html
 node tools/setup.mjs ask "Give me one verb." "A fox on the ice."
 ```
 
-Use Node 22 or newer. Save the [CLI](packages/4o2-cli/README.md) or install `create-4o2@2` after publication. Keep server tokens private. For files, import `invoke` from [bytes.mjs](sdk/bytes.mjs) and stream the response. For local use, import `drive` and `hybrid` from [drive.mjs](sdk/drive.mjs). [The skill](skills/4o2-connect/SKILL.md) covers pairing and fallback consent.
+Use Node 22 or newer. The [editable starter](tools/starter.html) works without a package install. It opens offline. Its button requests a shared reply. Save the [CLI](packages/4o2-cli/README.md) for a terminal. Keep server tokens private. For files, import `invoke` from [bytes.mjs](sdk/bytes.mjs) and stream the response.
+
+## Use your own computer
+
+Start the matching V2 `4o2-drive serve --confirm` with a trusted local engine. Use `node tools/setup.mjs --local ask "Title" < note.txt` from the same OS account. In [Field Log](examples/local-first-delegation/README.md), compare the site and six digits before pressing Return in the terminal. The optional [link module](sdk/link.mjs) remembers one scoped key and connection details per origin. A second device can accept a two-minute invitation with pinned WebTransport. [The skill](skills/4o2-connect/SKILL.md) covers attachment, renewal, storage and consent.
 
 For advanced use, import [slot rotation](sdk/zerosum.mjs), [prefix receipts](sdk/prefix.mjs) or [Q1 exposure](sdk/q1.mjs) separately. The [guide](https://4o2.org/docs#settlement) includes a local example.
 
 ## Verify a release
 
-Run `npm run build && npm test`. With matching repositories, run `node scripts/check-mirrors.mjs /path/to/4o2`. The tests use loopback fixtures. [Guide](https://4o2.org/docs) · [Privacy](https://4o2.org/privacy) · contact@4o2.org
+Run `npm run build && npm test`. With matching repositories, run `node scripts/check-mirrors.mjs /path/to/4o2`. The tests use loopback fixtures and install the staged CLI archive into an empty offline project. A checkout of the release repository can stage that archive with `node scripts/pack-cli.mjs /existing/output/folder`. Packaging adds the exact checkout repository coordinate and CLI subdirectory to a temporary manifest for provenance. The test does no registry lookup. The ZIP digest is in [dist](dist/midnight-ferry.zip.sha256). [Guide](https://4o2.org/docs) · [Privacy](https://4o2.org/privacy) · contact@4o2.org

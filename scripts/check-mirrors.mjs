@@ -23,9 +23,12 @@ export function mirrorDifferences(main = companion()) {
       !readFileSync(join(root, local)).equals(readFileSync(join(main, remote)))) mismatches.push(local);
   };
   for (const doc of ['SKILL.md', 'skills/4o2-connect/SKILL.md']) compare(doc, pub + '.well-known/skills/4o2-connect/SKILL.md');
+  compare('favicon.ico', pub + 'favicon.ico');
   compare('tools/setup.mjs', pub + 'tools/setup.mjs');
+  compare('tools/starter.html', pub + 'tools/starter.html');
   compare('dist/midnight-ferry.zip');
-  for (const file of ['4o2.js', '4o2.mjs', 'bytes.mjs', 'drive.mjs', 'zerosum.mjs', 'prefix.mjs', 'q1.mjs']) compare('sdk/' + file, pub + file);
+  compare('dist/midnight-ferry.zip.sha256');
+  for (const file of ['4o2.js', '4o2.mjs', 'bytes.mjs', 'drive.mjs', 'link.mjs', 'zerosum.mjs', 'prefix.mjs', 'q1.mjs']) compare('sdk/' + file, pub + file);
   for (const [example, asset] of Object.entries({
     '00-five-line-quickstart.html': 'notes.html', 'github-pages-text-classifier/index.html': 'feedback.html',
     'local-first-delegation/index.html': 'takes.html', 'itchio-html5-npc-dialogue/index.html': 'games/midnight-ferry/index.html'
@@ -39,5 +42,5 @@ export function mirrorDifferences(main = companion()) {
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const failures = mirrorDifferences(process.argv[2] && resolve(process.argv[2]));
   if (failures.length) throw Error('Release mirrors differ\n' + failures.join('\n'));
-  console.log('Skill, setup, SDK, CLI, examples and ZIP match byte for byte.');
+  console.log('Skill, icon, starter, setup, SDK, CLI, examples, ZIP and checksum match byte for byte.');
 }

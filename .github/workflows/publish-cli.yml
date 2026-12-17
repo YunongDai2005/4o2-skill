@@ -6,19 +6,26 @@ on:
     paths:
       - 'packages/4o2-cli/**'
       - '.github/workflows/publish-cli.yml'
+      - 'scripts/pack-cli.mjs'
+      - 'scripts/version.mjs'
   workflow_dispatch:
 
 permissions:
   contents: read
-  id-token: write
 
 jobs:
   publish:
+    if: github.ref == 'refs/heads/main'
+    permissions:
+      contents: read
+      id-token: write
     runs-on: ubuntu-latest
     concurrency: publish-create-4o2
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
@@ -31,15 +38,21 @@ jobs:
       - name: Verify repository tests
         run: npm run build && npm test
 
-      - name: Publish create-4o2 via OIDC if version is new
-        working-directory: packages/4o2-cli
+      - name: Pack and verify the trusted repository coordinate
+        id: archive
+        run: |
+          path=$(node scripts/pack-cli.mjs "$RUNNER_TEMP")
+          echo "path=$path" >> "$GITHUB_OUTPUT"
+
+      - name: Publish create-4o2 via OIDC if the version is absent
+        shell: bash
+        env:
+          ARCHIVE: ${{ steps.archive.outputs.path }}
         run: |
           set -euo pipefail
-          LOCAL_VER=$(node -p "require('./package.json').version")
-          PUBLISHED_VER=$(npm view "create-4o2@${LOCAL_VER}" version 2>/dev/null || true)
-          if [[ "$PUBLISHED_VER" == "$LOCAL_VER" ]]; then
-            echo "create-4o2@${LOCAL_VER} is already published on npm; skipping."
-            exit 0
-          fi
-          echo "Publishing create-4o2@${LOCAL_VER} via npm OIDC Trusted Publishing..."
-          npm publish --access public
+          available=$(node scripts/version.mjs)
+          case "$available" in
+            true) npm publish "$ARCHIVE" --access public ;;
+            false) echo "This version is already published." ;;
+            *) exit 1 ;;
+          esac
