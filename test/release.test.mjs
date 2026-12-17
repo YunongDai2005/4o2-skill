@@ -1,10 +1,9 @@
-import { createHash } from 'node:crypto';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { once } from 'node:events';
 import { execFile, execFileSync } from 'node:child_process';
-import { readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { promisify } from 'node:util';
 import { Script } from 'node:vm';
 import { ask } from '../sdk/4o2.mjs';
@@ -28,13 +27,8 @@ test('release entry points, examples and copy stay on V2', () => {
       }
     }
   }
-  const file = 'dist/midnight-ferry.zip';
-  const hash = createHash('sha256').update(readFileSync(file)).digest('hex');
-  assert.equal(read(file + '.sha256'), hash + '  midnight-ferry.zip\n');
-  assert.equal(execFileSync('unzip', ['-Z1', file], { encoding: 'utf8' }), 'index.html\n');
-  assert.ok(read('examples/itchio-html5-npc-dialogue/index.html').includes(read('LICENSE')));
-  assert.ok(readFileSync('examples/itchio-html5-npc-dialogue/index.html').equals(
-    execFileSync('unzip', ['-p', 'dist/midnight-ferry.zip', 'index.html'])));
+  for (const file of ['dist/midnight-ferry.zip', 'dist/midnight-ferry.zip.sha256',
+    'examples/itchio-html5-npc-dialogue/index.html']) assert.ok(!existsSync(file), file);
 });
 test('first call, bytes and local-only fallback with a real loopback listener', async t => {
   const calls = [];

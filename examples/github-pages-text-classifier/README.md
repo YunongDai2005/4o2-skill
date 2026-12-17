@@ -1,3 +1,3 @@
-# Feedback desk
+# Feedback tags
 
-Open index.html and tag a note. A manual choice stays in the tab. **Suggest a tag** sends the note to the shared text pool. Only an exact match for a radio button can change the selection. Editing during a call invalidates the suggestion. Adjust the labels and the instruction together.
+Open index.html. Pick a tag locally or choose **Suggest a tag** to send the note. Replies match after trimming and lowercasing. Editing or tagging by hand overrides a pending suggestion. Change the labels and the instruction together.

@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="referrer" content="no-referrer">
-  <title>Field Session &amp; Take Reconciler</title>
+  <title>Field log</title>
   <style>
     * { box-sizing: border-box }
     :root {
@@ -18,7 +18,7 @@
     h1, h2, p { margin: 0 }
     h1 { font: 500 clamp(1.6rem,4vw,2.45rem)/1.12 Georgia,serif; letter-spacing: -.035em }
     h2 { font-size: 1.35rem; letter-spacing: -.04em }
-    small, label, summary, footer { font-size: .87rem }
+    small, label, footer { font-size: .87rem }
     .label, #count, #ratio, .take span:first-child { font: 600 .82rem/1.4 var(--mono); font-variant-numeric: tabular-nums }
     .label { letter-spacing: .1em; text-transform: uppercase }
     #count { color: var(--green); padding: .45rem .65rem; border: 1px solid #b5c9bd; border-radius: 4px }
@@ -28,7 +28,7 @@
     #log { max-height: 28rem; overflow: auto; display: grid; gap: .4rem }
     button, select, input, textarea { color: inherit; font: inherit; border-radius: .35rem; border: 1px solid var(--line); background: white }
     button, select, input { min-height: 2.6rem; padding: .5rem .75rem }
-    button, select, summary, input[type=checkbox] { cursor: pointer }
+    button, select, input[type=checkbox] { cursor: pointer }
     button { font-size: .9rem; font-weight: 600; transition: background .15s }
     button:disabled { opacity: .5; cursor: default }
     button:enabled:hover { border-color: currentColor }
@@ -53,7 +53,7 @@
     #ratio[data-lost=true] { color: #9e4812 }
     .rule { border-top: 1px solid var(--line); margin-top: 1.15rem; padding-top: 1.1rem }
     textarea { resize: vertical; min-height: 6rem; padding: .75rem; line-height: 1.5 }
-    #status, .hint, footer, details { color: var(--muted); font-size: .875rem }
+    #status, .hint, footer { color: var(--muted); font-size: .875rem }
     #status { margin-top: .65rem; min-height: 1.5em }
     .policy { align-items: end }
     .policy label { flex: 1 1 13rem }
@@ -67,8 +67,6 @@
     .preview .label { font-size: .72rem; color: var(--muted) }
     #payload { font: .85rem/1.45 var(--mono); white-space: pre-wrap }
     #pair { margin-top: 1rem; color: var(--green); font-weight: 600 }
-    details { margin-top: 1rem }
-    code { display: block; overflow-wrap: anywhere; margin-top: .6rem; user-select: all }
     footer { margin-top: 1.2rem }
     a { color: inherit; text-underline-offset: .2em }
     @media (max-width: 46rem) {
@@ -92,7 +90,7 @@
 <body>
 <main>
   <header>
-    <h1>Field Session &amp; Take Reconciler</h1>
+    <h1>Field log</h1>
     <span id="count">0 suggestion requests</span>
   </header>
   <div class="desk">
@@ -112,8 +110,8 @@
         <label>Device
           <select id="device"><option>Phone A</option><option>Phone B</option><option>Recorder</option></select>
         </label>
-        <label>Peak level<input id="peak" type="number" min="0" max="1" step="0.01"></label>
-        <label>Noise floor<input id="floor" type="number" min="0" max="1" step="0.01"></label>
+        <label>Peak level<input id="peak" type="number" inputmode="decimal" min="0" max="1" step="0.01"></label>
+        <label>Noise floor<input id="floor" type="number" inputmode="decimal" min="0" max="1" step="0.01"></label>
       </div>
       <div class="row">
         <label class="check"><input id="clipped" type="checkbox">Clipped</label>
@@ -121,19 +119,19 @@
       </div>
       <div class="rule">
         <label>Revision note
-          <textarea id="note" rows="3" maxlength="600" placeholder="Type keep, scrap, hold, or a correction with take numbers"></textarea>
+          <textarea id="note" rows="3" maxlength="600" placeholder="Keep, scrap, hold or name both takes"></textarea>
         </label>
         <p id="status" role="status"></p>
-        <p id="pair" hidden></p>
+        <p id="pair" role="status" hidden></p>
       </div>
       <div class="rule">
         <div class="row policy">
-          <label>Where to send the note
+          <label>Destination
             <select id="policy">
               <option value="none">Local checks only</option>
-              <option value="drive">Paired Drive · summary</option>
-              <option value="selected">Shared pool · summary</option>
-              <option value="allow">Shared pool · full note</option>
+              <option value="drive">Drive · normalized text</option>
+              <option value="selected">Shared pool · normalized text</option>
+              <option value="allow">Shared pool · exact text</option>
             </select>
           </label>
           <button class="primary" id="suggest" disabled>Suggest edit</button>
@@ -155,8 +153,8 @@
     </article>
   </div>
   <footer>
-    <span>In this tab only · <a id="download" download="field-session.json">Export session JSON</a></span>
-    <a href="https://4o2.org/docs">4O2 guide</a>
+    <span>This tab only · <a id="download" download="field-session.json">Export JSON</a></span>
+    <a href="https://4o2.org/docs#drive">Drive setup</a>
   </footer>
 </main>
 <script>(()=>{function H(){return Date.now()+"."+crypto.randomUUID()}function q(t,e){let s=new URL(t);if(!/^[a-z][a-z0-9_-]{0,47}$/.test(e)||s.origin!==t||!/^https:\/\/|^http:\/\/(127\.0\.0\.1|\[::1\]|localhost)(:|$)/.test(t))throw Error("Invalid target");return t+"/v2/"}async function $(t,e,s,n,{base:r="https://4o2.org",token:c,signal:i,op:o,channel:l,mode:u,type:d,credit:p}){let f={};c&&(f.Authorization="Bearer "+c),d&&(f["Content-Type"]=d),s==="POST"&&(o??=H()),o&&(f["Idempotency-Key"]=o),l&&(f["X-4O2-Channel"]=l),u&&(f["X-4O2-Mode"]=u),p!==void 0&&(f["X-4O2-Credit"]=String(p));let a={method:s,headers:f,body:n,signal:i,duplex:"half",redirect:"error",credentials:"omit",referrerPolicy:"no-referrer"},h=await fetch(q(r,e)+t+"/"+e,a).catch(w=>{throw o&&w instanceof Error&&Object.assign(w,{op:o}),w});if(!h.ok)throw await h.body?.cancel(),Object.assign(Error("4O2 "+h.status),{status:h.status,op:o});return t==="invoke"?h:h.json()}var b=(t,e,s={})=>$("invoke",t,"POST",e,s);async function I(t,e){let s=t.headers.get("content-type")?.startsWith("application/x-ndjson"),n="",r="",c="",i=!1,o=0;function l(d){if(i)throw Error("Invalid stream");if(!s&&d.trim()==="[DONE]"){i=!0;return}let p=JSON.parse(d);if(p.error)throw Error("Invalid stream");let f=p.choices?.[0],a=s?p.message?.content:f?.delta?.content;if(typeof a=="string"&&a&&(c+=a,e?.(a)),(s?p.done_reason:f?.finish_reason)==="length")throw Error("Truncated");s&&p.done===!0&&(i=!0)}function u(d){s?d.trim()&&l(d):d.startsWith("data:")?r+=d.slice(5)+`
@@ -176,7 +174,7 @@
   let current, revision = 0, calls = 0, flow, linked, linking;
   const canLink = window === window.top && O4O2.canAttach();
   el("policy").querySelector('[value="drive"]').disabled = !canLink;
-  const setup = canLink ? "Run 4o2-drive serve --confirm for the optional browser bridge, or paste a private one-use invite from your other computer. This site remembers the link." :
+  const setup = canLink ? "Run 4o2-drive serve --confirm or paste a one-use invite. This site remembers the link." :
     "For Drive, open a trusted HTTPS or loopback page. From this file’s own folder run python3 -m http.server 8000 --bind 127.0.0.1 and open http://127.0.0.1:8000/.";
   el("policy").value = "none";
   // Run the same rule for every local edit and once more before any delegation.
@@ -260,9 +258,9 @@
     el("ratio").textContent = lost ? decision.value : value.snrRatio.toFixed(1) + "× noise floor";
     el("ratio").setAttribute("data-lost", String(lost));
     el("pair").hidden = true;
-    el("status").textContent = lost ? "A clean take is required before tagging or suggesting an edit." :
+    el("status").textContent = lost ? "Check the signal before tagging or sending." :
       decision.status === "resolved" ? "Tagged " + value.tag + " locally." :
-      "Note saved in this tab. Current tag is " + value.tag + ".";
+      "In this tab · " + value.tag + ".";
     const local = policy === "drive";
     el("destination").hidden = policy !== "none" && !local && !linked;
     el("device-code").hidden = !!linked || !canLink;
@@ -271,10 +269,12 @@
     if (!local) el("code").value = "";
     el("suggest").disabled = !text || !!linking || (local && !(linked || el("code").value.startsWith("4o2drive2_")));
     el("payload").textContent = text || "Nothing";
+    el("payload").parentElement.hidden = !text;
+    el("privacy").hidden = policy === "none";
     el("privacy").textContent =
-      !text ? "Nothing sent. Confirm both choices locally, for example “Use take 2 picture and take 1 audio.” Then choose a destination." :
-      local ? "Suggest edit sends this summary to Drive only. Recordings stay here." :
-      "Suggest edit sends the text above to 4O2. Multiple providers may receive it. Levels and recordings stay here.";
+      !text ? "Confirm both takes, e.g. “Use take 2 picture and take 1 audio.” Choose a destination." :
+      local ? "Only the text above goes to Drive." :
+      "Multiple providers may receive the text above. Levels stay here.";
     log();
   }
   function edit() {
@@ -302,7 +302,7 @@
           el("instructions").textContent = "Match this number and " + location.origin + " in Drive, then press Return there.";
         }
       });
-      el("instructions").textContent = "Only this site can use the saved link. Forget it here or revoke all links in Drive.";
+      el("instructions").textContent = "Saved for this site. Review the text before sending.";
     } catch (error) {
       el("instructions").textContent = pending.signal.aborted ? setup :
         error.status === 429 ? "Another request is pending in Drive. Finish it before trying again." :
@@ -323,7 +323,7 @@
     if (value) el("policy").value = "drive";
     if (/^4d_[\w-]{76}$/.test(value)) link(value);
     else {
-      el("instructions").textContent = value.startsWith("4o2drive2_") ? "Manual code for this tab only." : setup;
+      el("instructions").textContent = value.startsWith("4o2drive2_") ? "Manual code for this tab only." : value ? "Check the invite or Drive code." : setup;
       refresh();
     }
   };
@@ -378,10 +378,10 @@
       el("status").textContent = (send ? "Drive" : "Shared pool") + " · Review this suggestion before changing your log.";
     } catch (error) {
       if (requested !== revision) return;
-      const reason = observation.policy === "drive" ? "Check the Drive code and local engine. For a revoked link, forget it and link again." :
+      const reason = observation.policy === "drive" ? "Check the Drive code and engine. For revoked links, forget and reconnect." :
         error?.status === 413 ? "413 · Shorten the note." :
         error?.status === 429 ? "429 · The pool is busy." : "No verified edit.";
-      el("status").textContent = reason + " Your note and tag are intact. Choose a tag by hand.";
+      el("status").textContent = reason + " Your note and tag are intact.";
     } finally {
       if (requested === revision) el("suggest").disabled = false;
     }
