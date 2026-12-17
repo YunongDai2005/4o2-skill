@@ -25,137 +25,140 @@ let status = "Local study";
 let pending = false, retryAt = 0;
 let reducedMotion;
 
+// OpenProcessing supplies setup/draw. The standalone page uses native canvas.
+const standalone = document.currentScript?.hasAttribute("data-standalone");
+const area = () => Math.min(1040, document.documentElement.clientWidth);
+
 function setup() {
-  pixelDensity(1);
-  canvas = createCanvas(artWidth(), artWidth() < 560 ? 625 : 690);
+  const w = area(), h = w < 560 ? 625 : 690;
+  reducedMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (standalone) {
+    canvas = { elt: document.createElement("canvas") };
+    document.body.append(canvas.elt);
+    canvas.elt.width = w;
+    canvas.elt.height = h;
+    addEventListener("resize", windowResized);
+  } else {
+    pixelDensity(1);
+    canvas = createCanvas(w, h);
+    frameRate(30);
+    if (reducedMotion) noLoop();
+  }
   canvas.elt.tabIndex = 0;
   canvas.elt.addEventListener("click", chooseByPointer);
   canvas.elt.addEventListener("keydown", chooseByKeyboard);
   canvas.elt.addEventListener("blur", clearKeyboardFocus);
-  frameRate(30);
-  reducedMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  if (reducedMotion) noLoop();
   grain = makeGrain();
   setArtwork(localStudy(), "Local study");
-}
-
-function artWidth() {
-  return Math.min(1040, windowWidth);
+  if (standalone && !reducedMotion) {
+    let tick = 0;
+    function animate(t) {
+      if (t - tick >= 1000 / 30) { draw(); tick = t; }
+      requestAnimationFrame(animate);
+    }
+    requestAnimationFrame(animate);
+  }
 }
 
 function windowResized() {
-  resizeCanvas(artWidth(), artWidth() < 560 ? 625 : 690);
+  const w = area(), h = w < 560 ? 625 : 690;
+  if (standalone) {
+    canvas.elt.width = w;
+    canvas.elt.height = h;
+    draw();
+  } else resizeCanvas(w,h);
 }
 
 function makeGrain() {
-  const texture = createImage(220, 170);
-  texture.loadPixels();
+  const layer = document.createElement("canvas");
+  layer.width = 220;
+  layer.height = 170;
+  const ctx = layer.getContext("2d");
+  const img = ctx.createImageData(layer.width,layer.height);
   let seed = 1321;
-  for (let i = 0; i < texture.pixels.length; i += 4) {
+  for (let i = 0; i < img.data.length; i += 4) {
     seed = (Math.imul(1664525, seed) + 1013904223) >>> 0;
     const shade = seed & 256 ? 236 : 18;
-    texture.pixels[i] = shade;
-    texture.pixels[i + 1] = shade;
-    texture.pixels[i + 2] = shade;
-    texture.pixels[i + 3] = (seed >>> 24) % 24;
+    img.data[i] = img.data[i+1] = img.data[i+2] = shade;
+    img.data[i+3] = (seed >>> 24) % 24;
   }
-  texture.updatePixels();
-  return texture;
+  ctx.putImageData(img,0,0);
+  return layer;
 }
 
 function draw() {
   if (!artwork) return;
-  const narrow = width < 560;
-  const margin = narrow ? 20 : 48;
-  const panelY = narrow ? 207 : 159;
-  const panelH = height - panelY - 82;
-  background("#f3ebdb");
-  noStroke();
-  textAlign(LEFT, BASELINE);
-  fill("#594c41");
-  textFont("monospace");
-  textSize(10);
-  text("CHOOSE A CURRENT AND A FOLD", margin, 28);
-  fill("#242b2c");
-  textFont("Georgia");
-  textSize(narrow ? 35 : 50);
-  text("Tide × Origami", margin, narrow ? 69 : 82);
-
+  const {width, height} = canvas.elt;
+  const ctx = canvas.elt.getContext("2d");
+  const narrow = width < 560, margin = narrow ? 20 : 48;
+  const panelY = narrow ? 207 : 159, panelH = height - panelY - 82;
+  ctx.fillStyle = "#f3ebdb";
+  ctx.fillRect(0,0,width,height);
+  function text(s, x, y, font="10px monospace", color="#594c41") {
+    ctx.fillStyle = color;
+    ctx.font = font;
+    ctx.fillText(s,x,y,width - 2*margin);
+  }
+  text(navigator.onLine ? "ONLINE CHOICES GO TO 4O2" : "OFFLINE",margin,27);
+  text("Tide × Origami",margin,narrow ? 69 : 82,(narrow ? 35 : 50)+"px Georgia","#242b2c");
   chips = [];
-  drawChoiceRow("Current", currents, currentChoice, margin, narrow ? 90 : 102, narrow);
-  drawChoiceRow("Fold", folds, foldChoice, narrow ? margin : width / 2 + 3, narrow ? 146 : 102, narrow);
-
-  drawRelief(margin, panelY, width - 2 * margin, panelH);
-  noStroke();
-  fill("#242b2c");
-  textFont("Georgia");
-  const titleSize = narrow ? 22 : 29;
-  textSize(titleSize);
-  textSize(titleSize * Math.min(1, (width - 2 * margin) / textWidth(artwork.title)));
-  text(artwork.title, margin, panelY + panelH + 32);
-  textFont("monospace");
-  textSize(10);
-  fill("#594c41");
-  text(status, margin, panelY + panelH + 53);
+  function row(label,words,choice,x,y) {
+    text(label,x,y+8);
+    const available = narrow ? width - 40 : width / 2 - 52;
+    const w = Math.min(100, (available-15)/4);
+    words.forEach((word,i)=>{
+      const active = choice===i, focused = keyboardChip===chips.length;
+      const chip = {x:x+i*(w+5),y:y+16,w,h:29};
+      chips.push(chip);
+      ctx.save();
+      ctx.fillStyle = active ? "#253b3d" : "#f3ebdb";
+      ctx.strokeStyle = focused ? "#a54e32" : active ? "#253b3d" : "#a19685";
+      ctx.lineWidth = focused ? 2 : .8;
+      ctx.beginPath();
+      ctx.roundRect(chip.x,chip.y,w,29,15);
+      ctx.fill();
+      ctx.stroke();
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      text(word,chip.x+w/2,chip.y+14.5,(w<70 ? 10 : 11)+"px monospace",active ? "#fff7e8" : "#343b3b");
+      ctx.restore();
+    });
+  }
+  row("CURRENT",currents,currentChoice,margin,narrow ? 90 : 102);
+  row("FOLD",folds,foldChoice,narrow ? margin : width/2+3,narrow ? 146 : 102);
+  drawRelief(ctx,margin,panelY,width-2*margin,panelH);
+  text(artwork.title,margin,panelY+panelH+32,(narrow ? 22 : 29)+"px Georgia","#242b2c");
+  text(status,margin,panelY+panelH+53);
+  if (navigator.onLine) text("Multiple providers may receive both settings.",margin,panelY+panelH+69);
 }
 
-function drawChoiceRow(label, words, selected, x, y, narrow) {
-  noStroke();
-  fill("#594c41");
-  textFont("monospace");
-  textSize(10);
-  text(label.toUpperCase(), x, y + 8);
-  const available = narrow ? width - 40 : width / 2 - 52;
-  const chipWidth = Math.min(100, (available - 15) / words.length);
-  for (const [index, word] of words.entries()) {
-    const chip = { x: x + index * (chipWidth + 5), y: y + 16, w: chipWidth, h: 29 };
-    const active = index === selected;
-    const focused = keyboardChip === chips.length;
-    chips.push(chip);
-    fill(active ? "#253b3d" : "#f3ebdb");
-    stroke(focused ? "#a54e32" : active ? "#253b3d" : "#a19685");
-    strokeWeight(focused ? 2 : 0.8);
-    rect(chip.x, chip.y, chip.w, chip.h, 15);
-    noStroke();
-    fill(active ? "#fff7e8" : "#343b3b");
-    textAlign(CENTER, CENTER);
-    textSize(chipWidth < 70 ? 10 : 11);
-    text(word, chip.x + chip.w / 2, chip.y + chip.h / 2);
-    textAlign(LEFT, BASELINE);
+function drawRelief(ctx,x,y,w,h) {
+  const tones = palettes[artwork.palette].map(hex=>hex.match(/\w\w/g).map(x=>parseInt(x,16)));
+  const mix = (a,b,t) => a.map((v,i)=>v+(b[i]-v)*t);
+  const ink = (tone,alpha=255) => "rgba("+tone.join(",")+","+alpha/255+")";
+  const {sin,cos,abs,pow,PI} = Math, TWO_PI=2*PI;
+  const phase = reducedMotion ? 0 : performance.now() * .0004 * artwork.driftSpeed;
+  ctx.save();
+  ctx.translate(x,y);
+  ctx.beginPath();
+  ctx.rect(0,0,w,h);
+  ctx.clip();
+  for(let yy=0;yy<h;yy+=2){
+    ctx.fillStyle=ink(mix(tones[0],tones[1],.35*sin(PI*yy/h)));
+    ctx.fillRect(0,yy,w,2);
   }
-}
-
-function drawRelief(x, y, w, h) {
-  const tones = palettes[artwork.palette].map(value => color(value));
-  const phase = reducedMotion ? 0 : millis() * 0.0004 * artwork.driftSpeed;
-  const context = drawingContext;
-  context.save();
-  context.beginPath();
-  context.rect(x, y, w, h);
-  context.clip();
-  push();
-  translate(x, y);
-  noStroke();
-  for (let yy = 0; yy < h; yy += 2) {
-    fill(lerpColor(tones[0], tones[1], 0.35 * sin(PI * yy / h)));
-    rect(0, yy, w, 2);
-  }
-
-  // Contour lines give the folded form a continuous field to sit in.
-  noFill();
-  stroke(withOpacity(tones[2], 42));
-  strokeWeight(0.6);
-  for (let line = 0; line < 28; line++) {
-    beginShape();
-    for (let i = 0; i <= 80; i++) {
-      const u = i / 80;
-      const wave = sin(u * TWO_PI * artwork.waveCadence + line * 0.17 - phase);
-      vertex(u * w, h * (-0.03 + line / 27 * 1.08 + wave * 0.085));
+  ctx.strokeStyle=ink(tones[2],42);
+  ctx.lineWidth=.6;
+  for(let line=0;line<28;line++){
+    ctx.beginPath();
+    for(let i=0;i<=80;i++){
+      const u=i/80;
+      const wave=sin(u*TWO_PI*artwork.waveCadence+line*.17-phase);
+      ctx.lineTo(u*w,h*(-.03+line/27*1.08+wave*.085));
     }
-    endShape();
+    ctx.stroke();
   }
-
-  translate(w / 2, h * 0.49);
+  ctx.translate(w/2,h*.49);
   const radius = Math.min(w * 0.38, h * 0.73);
   const form = (theta, r) => {
     const pleat = abs(sin(artwork.foldSymmetry * theta / 2));
@@ -165,39 +168,33 @@ function drawRelief(x, y, w, h) {
       radius * r * (0.46 * sin(theta) + (0.29 * pleat - 0.12) * sin(theta + 0.7) + 0.12 * lift),
     ];
   };
-
-  // Ink-to-light bands follow the pleats. Straight creases join the layers.
-  for (let ring = 48; ring >= 1; ring--) {
-    const r = ring / 48;
-    const accent = pow(sin(PI * r), 1.7);
-    const band = lerpColor(tones[1], tones[2], accent * 0.85);
-    fill(withOpacity(band, 29));
-    stroke(withOpacity(lerpColor(tones[2], tones[3], accent), ring % 6 === 0 ? 159 : 84));
-    strokeWeight(artwork.strokeWeight * (ring % 6 === 0 ? 1 : 0.55));
-    beginShape();
-    const steps = artwork.foldSymmetry * 24;
-    for (let i = 0; i < steps; i++) vertex(...form(i / steps * TWO_PI, r));
-    endShape(CLOSE);
+  for(let ring=48;ring>=1;ring--){
+    const r=ring/48, accent=pow(sin(PI*r),1.7);
+    ctx.fillStyle=ink(mix(tones[1],tones[2],accent*.85),29);
+    ctx.strokeStyle=ink(mix(tones[2],tones[3],accent),ring%6===0 ? 159 : 84);
+    ctx.lineWidth=artwork.strokeWeight*(ring%6===0 ? 1 : .55);
+    ctx.beginPath();
+    const steps=artwork.foldSymmetry*24;
+    for(let i=0;i<steps;i++)ctx.lineTo(...form(i/steps*TWO_PI,r));
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
   }
-  stroke(withOpacity(tones[3], 121));
-  strokeWeight(0.7);
-  for (let i = 0; i < artwork.foldSymmetry * 2; i++) {
-    const angle = i * PI / artwork.foldSymmetry;
-    const inner = form(angle, 0.16);
-    const outer = form(angle, 1);
-    line(...inner, ...outer);
-    noStroke();
-    fill(tones[3]);
-    circle(...outer, 2.4);
-    stroke(withOpacity(tones[3], 121));
+  ctx.strokeStyle=ink(tones[3],121);
+  ctx.fillStyle=ink(tones[3]);
+  ctx.lineWidth=.7;
+  for(let i=0;i<artwork.foldSymmetry*2;i++){
+    const angle=i*PI/artwork.foldSymmetry, outer=form(angle,1);
+    ctx.beginPath();
+    ctx.moveTo(...form(angle,.16));
+    ctx.lineTo(...outer);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(...outer,1.2,0,TWO_PI);
+    ctx.fill();
   }
-  pop();
-  image(grain, x, y, w, h);
-  context.restore();
-}
-
-function withOpacity(ink, opacity) {
-  return color(red(ink), green(ink), blue(ink), opacity);
+  ctx.restore();
+  ctx.drawImage(grain,x,y,w,h);
 }
 
 function localStudy() {
@@ -217,16 +214,17 @@ function setArtwork(next, note) {
   status = note;
   canvas.elt.setAttribute("aria-label",
     `Tide and Origami. Current ${currents[currentChoice]}, fold ${folds[foldChoice]}. ` +
-    `${artwork.title}. ${status}. Use arrow keys to browse choices and Enter to choose.`);
-  if (reducedMotion) redraw();
+    `${artwork.title}. ${status}. Use arrows. Online, Enter can send both choices to multiple providers via 4O2.`);
+  if (reducedMotion) standalone ? draw() : redraw();
 }
 
 function clearKeyboardFocus() {
   keyboardChip = -1;
-  if (reducedMotion) redraw();
+  if (reducedMotion) standalone ? draw() : redraw();
 }
 
 function chooseByPointer(event) {
+  const {width,height} = canvas.elt;
   const box = canvas.elt.getBoundingClientRect();
   const x = (event.clientX - box.left) * width / box.width;
   const y = (event.clientY - box.top) * height / box.height;
@@ -243,8 +241,8 @@ function chooseByKeyboard(event) {
   if (Object.hasOwn(directions, event.key)) {
     event.preventDefault();
     keyboardChip = keyboardChip < 0 ? currentChoice : (keyboardChip + directions[event.key] + chips.length) % chips.length;
-    canvas.elt.setAttribute("aria-label", `Choose ${[...currents, ...folds][keyboardChip]}. Press Enter to apply.`);
-    if (reducedMotion) redraw();
+    canvas.elt.setAttribute("aria-label", `Choose ${[...currents, ...folds][keyboardChip]}. Online, Enter can send both choices to multiple providers via 4O2.`);
+    if (reducedMotion) standalone ? draw() : redraw();
   } else if ((event.key === "Enter" || event.key === " ") && keyboardChip >= 0) {
     event.preventDefault();
     choose(keyboardChip);
@@ -324,3 +322,5 @@ async function choose(index) {
     pending = false;
   }
 }
+
+if (standalone) setup();
