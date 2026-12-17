@@ -31,13 +31,15 @@ test('release tarball supplies npm provenance and installs both commands in an e
   assert.equal(repo.directory, 'packages/4o2-cli');
   assert.equal(manifest.version, '2.0.0');
   assert.deepEqual(execFileSync('tar', ['-tzf', archive], { encoding: 'utf8' }).trim().split('\n').sort(),
-    ['package/LICENSE', 'package/README.md', 'package/bin/4o2.mjs', 'package/package.json']);
+    ['package/LICENSE', 'package/README.md', 'package/bin/4o2.mjs', 'package/bin/local.mjs', 'package/package.json']);
   const cwd = join(dir, 'new project');
   mkdirSync(cwd);
   const opts = { cwd, encoding: 'utf8', env: { ...process.env, npm_config_cache: join(dir, 'empty-cache') } };
   execFileSync('npm', ['install', '--offline', '--prefix', cwd, '--no-audit', '--no-fund', '--ignore-scripts', archive], opts);
   const run = (name, ...args) => execFileSync(join(cwd, 'node_modules/.bin', name), args, { ...opts, stdio: 'pipe' });
   assert.equal(run('4o2', '--version').trim(), manifest.version);
+  execFileSync(process.execPath, ['--input-type=module', '-e',
+    "import { nodeLocal, engineGate, mountV2, pipeLocal, askLocal } from 'create-4o2/local'"], opts);
   run('create-4o2', 'init', 'note.html');
   assert.throws(() => run('4o2', 'init', 'note.html'));
   assert.deepEqual(readFileSync(join(cwd, 'note.html')), readFileSync('tools/starter.html'));

@@ -24,6 +24,8 @@ export function mirrorDifferences(main = companion()) {
   };
   for (const doc of ['SKILL.md', 'skills/4o2-connect/SKILL.md']) compare(doc, pub + '.well-known/skills/4o2-connect/SKILL.md');
   compare('favicon.ico', pub + 'favicon.ico');
+  compare('tools/local.mjs', pub + 'tools/local.mjs');
+  compare('sdk/local.mjs', pub + 'tools/local.mjs');
   compare('tools/setup.mjs', pub + 'tools/setup.mjs');
   compare('tools/starter.html', pub + 'tools/starter.html');
   compare('dist/midnight-ferry.zip');

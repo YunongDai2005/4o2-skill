@@ -19,7 +19,10 @@ test('release entry points, examples and copy stay on V2', () => {
     for (const file of readdirSync(dir, { recursive: true })) {
       if (!/\.(html|md|json|js|mjs|gd|jslib)$/.test(file)) continue;
       const s = read(dir + '/' + file);
-      assert.doesNotMatch(s, /\/v1\b|taskId|\.connect\(|4o2drive1_|不是|并非/i, file);
+      // The Node-only adapter speaks the engine's native OpenAI dialect.
+      const checked = file.endsWith('local.mjs') ? s.replaceAll('/v1/models', '')
+        .replaceAll('/v1/chat/completions', '').replaceAll('/v1$/', '') : s;
+      assert.doesNotMatch(checked, /\/v1\b|taskId|\.connect\(|4o2drive1_|不是|并非/i, file);
       for (const [, script] of s.matchAll(/<script>([\s\S]*?)<\/script>/g)) {
         if (file.endsWith('.html')) new Script(script);
       }
