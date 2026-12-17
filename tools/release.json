@@ -1,17 +1,17 @@
 {
-  "version": "2.0.0",
+  "version": "2.0.1",
   "sha256": {
     "4o2.mjs": "40e31adf436732e3f268ef6d58364b6de4238c9aa7b1a138753910a707bdca04",
     "4o2.js": "0144cc4386b7f7007c7ed8727e76a585d9fa722552799f6f396eee7689ef1525",
     "bytes.mjs": "fe8bd8321c0a700e83837936c91f3f50de00dee51e2ef1a33769d538eee43ca2",
     "drive.mjs": "27fbd85e700a95305f2f9f262ff3b5dafe117ce24e2599c2f974091217c15f2c",
-    "link.mjs": "e87fbd1d57ed079a558c65ff57bccc45cb641d23aa54c81730bad0915f6abc48",
+    "link.mjs": "ccff9dcf211dab9a51f8fb760becf247ddda317c2072714d0c6a9bc372e3c579",
     "prefix.mjs": "2d4fd2c3e7c1af749cdde172e8c61c8b650c7978180604e3c8375cb0212848cc",
     "q1.mjs": "0896b2350d18840eb8444ed4038eea6e34b3f00f5567e539611b4b10f2351e66",
     "zerosum.mjs": "f116520e6f65a098ed9a3a5f2376c47b48dfe3d611c6a6876fa1cff7ca06201a",
-    "tools/local.mjs": "9369bb599f326316216e2842474a0a231af44f8405e4c2744af780bf00adffff",
-    "tools/setup.mjs": "63a60ea8e1deaae0d9823f53ff53379d2d456cfc1da0fc2f3a32211e8bdcff3a",
+    "tools/local.mjs": "f0dbbb45594d24b57b2771921cc96158ef67a0e2f7af2534ea6a0c15299dc4c1",
+    "tools/setup.mjs": "30d1042752411597cfc769905dd3ed28833001d2143d19484dba05658fd6743b",
     "tools/starter.html": "806202a1cf93d4d0ad1487af6be71cdf0a5f2b1a3a449232a98dcd1252c17114",
-    ".well-known/skills/4o2-connect/SKILL.md": "0be05ec45a73ed1af305238aac8189b95721668a600cb66789c6e2a43a6c7636"
+    ".well-known/skills/4o2-connect/SKILL.md": "4f79b4cbebb433edaf746ee01ff9abb770c95eda08da266e6511ba39a27c8a22"
   }
 }

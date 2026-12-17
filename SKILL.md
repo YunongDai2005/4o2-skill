@@ -9,18 +9,18 @@ Start with synthetic data. Keep instructions, validation and state in the app. G
 
 ## Browser
 
-Use a module or async handler.
+Use HTTPS or loopback. Allow the module in script-src and the API in connect-src.
 
 ```js
 const { ask } = await import("https://4o2.org/4o2.mjs")
 const { outputText, op } = await ask("Write a title.", "A boat at dusk.")
 ```
 
-Shared text needs no account or key. A classic script can load https://4o2.org/4o2.js and call `O4O2.ask`. For streaming, pass `{ onText: console.log, signal: AbortSignal.timeout(12000) }`. Render as text. Keep partial replies separate. Let game code decide outcomes.
+Shared text needs no account or key. For offline loading, embed https://4o2.org/4o2.js and call `O4O2.ask` on click. Ignore stale replies after edits. For streaming, pass `{ onText: console.log, signal: AbortSignal.timeout(12000) }`. Render as text. Keep partial replies separate. Let game code decide outcomes.
 
 ## Terminal
 
-Use Node 22+. Run `npx create-4o2@2.0.0 ask "Title" "A boat at dusk."` or save https://4o2.org/tools/setup.mjs in a fresh directory. Check https://4o2.org/tools/release.json when downloading modules.
+Use Node 22+. Run `npx create-4o2@2.0.1 ask "Title" "A boat at dusk."` or save https://4o2.org/tools/setup.mjs in a fresh directory. Check https://4o2.org/tools/release.json when downloading modules.
 
 ```sh
 node setup.mjs init note.html
@@ -35,7 +35,7 @@ POST https://4o2.org/v2/invoke/text with a JSON pair of nonblank strings `[task,
 
 For priority, pass `{ token }` to `ask` on a trusted server. A dispatch retires one slot even on refusal. A pre-dispatch 429 creates no receipt. Keep grants out of clients, logs and URLs.
 
-Use `X-4O2-Operation` as `Idempotency-Key` for `GET /v2/receipt/text` with the original authorization. Check `error.op` on failure. An ID may precede admission. Shared 429s can also follow dispatch. Read `state`, `cost` and `retired` (cyclic slots) before considering another call. A completed transfer can still have an incomplete reply. Avoid automatic retries. A 409 can indicate a duplicate.
+For raw HTTP save `Date.now()+"."+crypto.randomUUID()` immediately before POST (clock within 60 s). Send it as `Idempotency-Key`. A shared 429 can follow dispatch and omit `X-4O2-Operation`. Reuse the key and authorization on `GET /v2/receipt/text`. In the SDK check `error.op`. An ID can precede admission. Read `state`, `cost` and `retired` (cyclic slots). A completed transfer can still be truncated. A 409 can mean duplicate. Never replay automatically.
 
 ## Private files
 
@@ -73,7 +73,7 @@ For an OpenAI-compatible base use `openai-compat`. For an exact byte endpoint us
 
 Build 4o2-drive 2.0.0 from source (v2.0.0). Start `4o2-drive serve --confirm` with a trusted model. With Drive running on PATH under the same OS account, use `node setup.mjs --local ask "Title" < note.txt`.
 
-For browsers, serve HTTPS or loopback. Use https://4o2.org/link.mjs on an allowed origin. On click, call `const send = await attach("", { confirm: digits => comparison.textContent = digits })` with a visible comparison element. Compare the origin and digits before pressing Return in Drive. `restore()` reads this site’s storage. On a separate click after approval, send with `ask(task, input, { send })`. Use `forget()` here or `4o2-drive rotate-token` for all links.
+For browsers, serve HTTPS or loopback. Use https://4o2.org/link.mjs on an allowed origin. On click, call `const send = await attach("", { confirm: digits => comparison.textContent = digits })` with a visible comparison element. Compare the origin and digits before pressing Return in Drive. On a separate click read the saved link with `const send = await restore()` and stop if falsy. Reload after restarting Drive. Pair again after revocation. An undefined sender selects shared text. Use `ask(task, input, { send })` or `open({task,device:send})` for link+duplex. Use `forget()` here or `4o2-drive rotate-token` for all links.
 
 For another device configure a private IPv4 address with `--lan-ip`, `--wt-bind` and the exact site with `--allow-origin`. Use `4o2-drive invite --origin https://app.example`. Pass the one-use invite privately to `attach(invite)` within two minutes. Requires pinned WebTransport, UDP and browser permission.
 
@@ -81,9 +81,9 @@ Manual `drive(code)` from https://4o2.org/drive.mjs stays in memory. Only offer 
 
 ## Change hosts
 
-`node setup.mjs studio` writes a text module. Remove browser keys, the Google client and Vite key injection. Revoke exposed keys, remove old bundles and inspect rebuilt files. See https://4o2.org/docs#studio.
+`node setup.mjs studio` writes `title(note, { signal, onText })`. Remove browser keys, the Google client and Vite key injection. Revoke exposed keys, remove old bundles and inspect rebuilt files. See https://4o2.org/docs#studio.
 
-`node setup.mjs eject` writes a self-hosted text Worker. Set server secrets and limits before use. Change `base` and rebuild. Grants and receipts stay on the original host. See https://4o2.org/docs#eject.
+`node setup.mjs eject` writes a self-hosted text Worker. Set server secrets and limits before use. Use exact origins for `base` and `APP_ORIGIN` (no trailing slash). Rebuild. Grants and receipts stay on the original host. See https://4o2.org/docs#eject.
 
 ## Optional imports
 
