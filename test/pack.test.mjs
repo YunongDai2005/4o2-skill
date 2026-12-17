@@ -8,11 +8,14 @@ import { available } from '../scripts/version.mjs';
 import { pack, repository } from '../scripts/pack-cli.mjs';
 
 test('registry absence is distinct from registry errors', async () => {
-  const run = (status, data) => available('pkg', '2', async () => Response.json(data || {}, { status }));
+  const run = (status, data) => available('pkg', '2', async () => Response.json(data || {}, { status }), 'sha512-match');
   assert.equal(await run(404, 'version not found: 2'), true);
   await assert.rejects(run(404));
   await assert.rejects(run(404, 'version not found: 1'));
-  assert.equal(await run(200, { name: 'pkg', version: '2' }), false);
+  const existing = { name:'pkg', version:'2' };
+  await assert.rejects(run(200, existing));
+  await assert.rejects(run(200, {...existing,dist:{integrity:'sha512-changed'}}));
+  assert.equal(await run(200, {...existing,dist:{integrity:'sha512-match'}}),false);
   for (const code of [200, 401, 429, 503]) await assert.rejects(run(code));
   await assert.rejects(available('pkg', '2', () => Promise.reject(Error('offline'))));
   assert.throws(() => repository('other/another-repo'));
@@ -40,6 +43,10 @@ test('release tarball supplies npm provenance and installs both commands in an e
   assert.equal(run('4o2', '--version').trim(), manifest.version);
   execFileSync(process.execPath, ['--input-type=module', '-e',
     "import { nodeLocal, engineGate, mountV2, pipeLocal, askLocal } from 'create-4o2/local'"], opts);
+  run('create-4o2', 'studio');
+  run('4o2', 'eject');
+  assert.doesNotMatch(readFileSync(join(cwd,'service.mjs'),'utf8'), /GEMINI_API_KEY|@google/);
+  assert.match(readFileSync(join(cwd,'worker.mjs'),'utf8'), /invoke\/text/);
   run('create-4o2', 'init', 'note.html');
   assert.throws(() => run('4o2', 'init', 'note.html'));
   assert.deepEqual(readFileSync(join(cwd, 'note.html')), readFileSync('tools/starter.html'));

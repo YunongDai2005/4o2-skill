@@ -2,29 +2,40 @@
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
 <title>Field notes · 4O2</title>
 <style>
-body{max-width:33rem;margin:9vh auto;padding:1rem;font:1rem/1.45 system-ui;color:#18332c;background:#f5f6f1}
-textarea,button{display:block;box-sizing:border-box;border:1px solid #b6c5b9;font:inherit;border-radius:.4rem;padding:.65rem 1rem;margin:.6rem 0}
-textarea{width:100%;min-height:7rem}button{background:#195b4c;color:white;cursor:pointer}p{font-size:.9rem}output{font:1.4rem Georgia,serif;overflow-wrap:anywhere}
+body{max-width:33rem;margin:9vh auto;padding:1rem;font:1rem/1.45 system-ui}
+textarea,button{display:block;box-sizing:border-box;font:inherit;padding:.65rem 1rem;margin:.6rem 0}
+textarea{width:100%;min-height:7rem}button{background:#195b4c;color:white}output{font:1.4rem Georgia,serif;overflow-wrap:anywhere}
 </style>
 <h1>Field notes</h1>
 <label>Note <textarea id="note">The tide came in at noon.</textarea></label>
 <button id="go">Give it a title</button>
-<p>Click to share this note with the pool. More than one provider may receive it.</p>
+<p>Multiple providers may receive this note when you click.</p>
 <output id="result"></output>
-<script>(()=>{function g(){return Date.now()+"."+crypto.randomUUID()}function E(o,a){let t=new URL(o);if(!/^[a-z][a-z0-9_-]{0,47}$/.test(a)||t.origin!==o||!(t.protocol==="https:"||t.protocol==="http:"&&["127.0.0.1","[::1]","localhost"].includes(t.hostname)))throw Error("Invalid target");return o+"/v2/"}async function O(o,a,t,s,{base:l="https://4o2.org",token:p,signal:c,op:n,channel:f,mode:u,type:r,credit:i}){let e={};p&&(e.Authorization="Bearer "+p),r&&(e["Content-Type"]=r),t==="POST"&&(n??=g()),n&&(e["Idempotency-Key"]=n),f&&(e["X-4O2-Channel"]=f),u&&(e["X-4O2-Mode"]=u),i!==void 0&&(e["X-4O2-Credit"]=String(i));let y={method:t,headers:e,body:s,signal:c,duplex:"half",redirect:"error",credentials:"omit",referrerPolicy:"no-referrer"},h=await fetch(E(l,a)+o+"/"+a,y).catch(d=>{throw n&&d instanceof Error&&Object.assign(d,{op:n}),d});if(!h.ok)throw await h.body?.cancel(),Object.assign(Error("4O2 "+h.status),{status:h.status,op:n});return h}var w=(o,a,t={})=>O("invoke",o,"POST",a,t);async function m(o,a){let t=o.headers.get("content-type")?.startsWith("application/x-ndjson"),s="",l="",p="",c=!1,n=0;function f(r){if(c)throw Error("Extra text event");if(!t&&r.trim()==="[DONE]"){c=!0;return}let i=JSON.parse(r);if(i.error)throw Error("Provider error");let e=t?i.message?.content:i.choices?.[0]?.delta?.content;typeof e=="string"&&e&&(p+=e,a?.(e)),t&&i.done===!0&&(c=!0)}function u(r){t?r.trim()&&f(r):r.startsWith("data:")?l+=r.slice(5)+`
-`:!r&&l&&(f(l),l="")}if(await o.body?.pipeThrough(new TextDecoderStream("utf-8",{fatal:!0})).pipeTo(new WritableStream({write(r){if((n+=r.length)>1048576)throw Error("Text limit");s+=r;let i=s.split(/\r\n|\r|\n/);s=i.pop()??"",r.endsWith("\r")&&(s=i.pop()+"\r");for(let e of i)u(e)}})),u(s.trimEnd()),u(""),!c||!p.trim())throw Error("Incomplete text stream");return p}async function x(o,a,{onText:t,send:s=w,name:l="text",...p}={}){let c=await s(l,JSON.stringify([o,a]),{...p,type:"application/json"}),n=c.headers.get("x-4o2-operation");try{return{outputText:await m(c,t),op:n}}catch(f){throw n&&f instanceof Error&&Object.assign(f,{op:n}),f}}globalThis.O4O2={ask:x};})();
+<script>(()=>{function E(){return Date.now()+"."+crypto.randomUUID()}function O(r,a){let e=new URL(r);if(!/^[a-z][a-z0-9_-]{0,47}$/.test(a)||e.origin!==r||!/^https:\/\/|^http:\/\/(127\.0\.0\.1|\[::1\]|localhost)(:|$)/.test(r))throw Error("Invalid target");return r+"/v2/"}async function y(r,a,e,s,{base:l="https://4o2.org",token:p,signal:c,op:n,channel:f,mode:u,type:t,credit:o}){let i={};p&&(i.Authorization="Bearer "+p),t&&(i["Content-Type"]=t),e==="POST"&&(n??=E()),n&&(i["Idempotency-Key"]=n),f&&(i["X-4O2-Channel"]=f),u&&(i["X-4O2-Mode"]=u),o!==void 0&&(i["X-4O2-Credit"]=String(o));let h={method:e,headers:i,body:s,signal:c,duplex:"half",redirect:"error",credentials:"omit",referrerPolicy:"no-referrer"},d=await fetch(O(l,a)+r+"/"+a,h).catch(m=>{throw n&&m instanceof Error&&Object.assign(m,{op:n}),m});if(!d.ok)throw await d.body?.cancel(),Object.assign(Error("4O2 "+d.status),{status:d.status,op:n});return r==="invoke"?d:d.json()}var w=(r,a,e={})=>y("invoke",r,"POST",a,e);async function g(r,a){let e=r.headers.get("content-type")?.startsWith("application/x-ndjson"),s="",l="",p="",c=!1,n=0;function f(t){if(c)throw Error("Invalid stream");if(!e&&t.trim()==="[DONE]"){c=!0;return}let o=JSON.parse(t);if(o.error)throw Error("Invalid stream");let i=o.choices?.[0],h=e?o.message?.content:i?.delta?.content;if(typeof h=="string"&&h&&(p+=h,a?.(h)),(e?o.done_reason:i?.finish_reason)==="length")throw Error("Truncated");e&&o.done===!0&&(c=!0)}function u(t){e?t.trim()&&f(t):t.startsWith("data:")?l+=t.slice(5)+`
+`:!t&&l&&(f(l),l="")}if(await r.body?.pipeThrough(new TextDecoderStream("utf-8",{fatal:!0})).pipeTo(new WritableStream({write(t){if((n+=t.length)>1048576)throw Error("Invalid stream");s+=t;let o=s.split(/\r\n|\r|\n/);s=o.pop()??"",t.endsWith("\r")&&(s=o.pop()+"\r");for(let i of o)u(i)}})),u(s.trimEnd()),u(""),!c||!p.trim())throw Error("Incomplete text stream");return p}async function x(r,a,{onText:e,send:s=w,name:l="text",...p}={}){let c=await s(l,JSON.stringify([r,a]),{...p,type:"application/json"}),n=c.headers.get("x-4o2-operation");try{return{outputText:await g(c,e),op:n}}catch(f){throw n&&f instanceof Error&&Object.assign(f,{op:n}),f}}globalThis.O4O2={ask:x};})();
 </script>
 <script>
-const go=document.querySelector('#go'), result=document.querySelector('#result');
+const [note,go,result]=document.querySelectorAll("#note,#go,#result");
+let job;
+note.oninput=()=>{
+  job?.abort();
+  result.value='';
+  go.disabled=false;
+};
 go.onclick=async()=>{
+  const task="Write a short title.", input=note.value;
+  if (!input.trim()) return note.focus();
+  const bytes=new Blob([JSON.stringify([task,input])]).size;
+  if (bytes>16384) return result.value=bytes+" / 16384 UTF-8 bytes. Shorten the note.";
+  job=new AbortController();
+  const {signal}=job;
   go.disabled=true;
-  result.textContent='';
+  result.value='';
   try {
-    const note=document.querySelector('#note').value;
-    await O4O2.ask("Write a short title.",note,{onText:s=>result.textContent+=s});
+    await O4O2.ask(task,input,{signal,onText:s=>{if(!signal.aborted) result.value+=s}});
   } catch (e) {
-    result.textContent=e.status===429 ? "The shared pool is busy. Your note is still here." : "Title unavailable. Your note is still here.";
+    if (!signal.aborted) result.value=e.status===429 ? "Busy" : e.message==="Truncated" ? "Truncated" : "Title unavailable";
   }
-  finally {go.disabled=false}
+  finally {if(!signal.aborted) go.disabled=false}
 };
 </script></html>

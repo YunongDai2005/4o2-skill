@@ -7,11 +7,37 @@ node setup.mjs ask "Write a four-word title." "The river froze before sunrise."
 node setup.mjs init note.html
 ```
 
-Shared text needs no account or installation. The gateway tries available cyclic capacity in order (OpenCode Go, Groq, Google) and uses OpenAI as a cash fallback. A refusal can send the same text to another provider. When slots fill, public network groups served least recently go first. Several callers can share one group.
+Shared text needs no account or installation. The gateway uses healthy cyclic capacity from OpenCode Go, Groq and Google before any funded OpenAI fallback. A refusal can send the same text to another provider. When slots fill, public network groups served least recently go first. Several callers can share one group.
 
-With a private grant, use `ask(task, input, { token })` from a trusted host. Each provider attempt uses one reserved slot. An exhausted grant stops there. Keep tokens out of shipped games and pages. Capacity is best effort, with no guaranteed throughput for resale.
+With a private grant, use `ask(task, input, { token })` from a trusted host. A priority call dispatches once at most. The text receipt shows retired slots in `retired`. A pre-dispatch 429 spends nothing and creates no receipt. A refused dispatch still retires one slot. Keep tokens out of shipped games and pages. Capacity is best effort, with no guaranteed throughput for resale.
 
 Use `FOURO2_TOKEN` for private CLI calls. The public text limit is 16,384 UTF-8 bytes including the JSON pair. Keep the original input if a request fails.
+
+## Google AI Studio
+
+For a text-only Vite or HTML export, save [setup.mjs](https://4o2.org/tools/setup.mjs) and run `node setup.mjs studio` (installed CLI `create-4o2 studio`). This writes a self-contained `service.mjs`. Existing files stay untouched.
+
+1. Remove the old Google client and key literals. Delete the `GEMINI_API_KEY` injection from Vite’s `define`, any client env aliases and unused `loadEnv` code. Run `npm uninstall @google/genai` if unused. Revoke exposed keys and remove old public builds.
+2. Copy the original text instruction into `task` in service.mjs. Import the action from your Vite service or a browser module. Keep the input editable and tell users that multiple providers may receive shared requests.
+
+```js
+import { title } from "./service.mjs"
+const { outputText } = await title(note)
+```
+
+3. Rebuild and inspect the emitted JS and source maps for key values. Test with a sample note. Move files, tools and structured-output validation separately.
+
+## Self-host text
+
+Run `node setup.mjs eject` (installed CLI `create-4o2 eject`). Host the generated `worker.mjs` on your own Worker. Set the server secret `API_KEY`, a model ID in `MODEL`, a full HTTPS OpenAI-compatible chat completions URL in `UPSTREAM`, and the exact browser origin in `APP_ORIGIN`. The upstream must support streaming and `max_completion_tokens`. Add access controls and spending limits before opening traffic. Origin checks alone cannot authenticate callers.
+
+Change one line in service.mjs and rebuild.
+
+```js
+const base = "https://api.example"
+```
+
+For an existing SDK call use `ask(task, input, { base })`. The handler serves anonymous V2 text SSE. It has no shared-pool grants, deduplication or receipts. Keep tokens off this route.
 
 ## Direct execution on this computer
 
@@ -24,10 +50,9 @@ Save [local.mjs](https://4o2.org/tools/local.mjs) next to setup.mjs. The npm pac
 ```sh
 chmod 600 engine.json
 node setup.mjs --direct engine.json ask "Title" < note.txt
-FOURO2_LOCAL=engine.json node setup.mjs ask "Title" "High water at noon."
 ```
 
-The CLI requires a regular owner-only file on a POSIX system. Use literal HTTP loopback. For a local OpenAI-compatible server, use `"kind":"openai-compat"` and its base URL. The adapter checks the advertised model before sending text. Ollama models marked remote are refused. Review your engine’s network and logging settings separately. For a protected endpoint replace `owner` with a private `token` of 32–128 base64url characters.
+Always pass `--direct` explicitly. Older tools can ignore an environment-only choice. The CLI requires a regular owner-only file on a POSIX system. Use literal HTTP loopback. For a local OpenAI-compatible server, use `"kind":"openai-compat"` and its base URL. The adapter checks the advertised model before sending text. Ollama models marked remote are refused. Review your engine’s network and logging settings separately. For a protected endpoint replace `owner` with a private `token` of 32–128 base64url characters.
 
 For a binary service use `{"kind":"raw","url":"http://127.0.0.1:8090/convert","owner":true,"trusted":true}` in a private raw.json. Run `node setup.mjs --direct raw.json invoke bytes < input.bin > output.part`. Keep the output only on exit code zero. Both directions are capped at 512 MiB. Direct text accepts a 64 KiB pair and up to 1 MiB of response. Each sender defaults to two active calls and a 120-second timeout. Direct mode never retries in the shared pool.
 
@@ -55,7 +80,7 @@ const handler = mountV2(gate, {
 })
 ```
 
-Implement `streamLocalChat` with a checked local model and an iterable of SSE byte chunks ending with a [DONE] event. A raw handler receives a byte iterable and abort signal. Consume the whole input and honor cancellation. The gate opens no listener and maintains no account ledger.
+Implement `streamLocalChat` with a checked local model and an iterable of SSE byte chunks ending with a [DONE] event. A raw handler receives a byte iterable and abort signal. Consume the whole input and honor cancellation. The gate opens no listener and maintains no account ledger. Its replies carry `op: null`.
 
 ## Optional browser and cross-device bridge
 
@@ -72,6 +97,6 @@ The CLI asks Drive for one call permit through a local pipe. Set `FOURO2_DRIVE_B
 
 For a private capability, provide `FOURO2_TOKEN` through the environment. Choose your gateway with `FOURO2_BASE`. Pipe binary data with `node setup.mjs invoke bytes < in.wav > out.wav`. The operator defines the capability name and accepted format.
 
-Set `FOURO2_TRACE=1` to write a cloud operation ID to stderr. Use `node setup.mjs receipt text OPERATION` to inspect the debit. A failed stream can leave partial output. Write to a temporary file and check the exit code before replacing a destination.
+Set `FOURO2_TRACE=1` to write a server-confirmed operation ID to stderr. Use `node setup.mjs receipt text OPERATION` to inspect the debit. A failed stream can leave partial output. Write to a temporary file and check the exit code before replacing a destination.
 
 [Browser and HTTP guide](https://4o2.org/docs) · contact@4o2.org

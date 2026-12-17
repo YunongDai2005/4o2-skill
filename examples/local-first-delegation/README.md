@@ -1,6 +1,6 @@
 # Field log
 
-Open index.html for local checks and the shared options. The selected take contains a correction. Choose a summary or the full note and review the preview before **Suggest edit**. The app verifies take numbers and signal quality. You choose the final tag.
+Open index.html for local checks and the shared options. The selected take names a picture and an audio source. Confirm both explicitly. Negations or unclear directions stay here. Check the preview before **Suggest edit**. The app verifies take numbers and signal quality. You choose the final tag.
 
 The browser bridge is optional. For terminal or Node use, [call the engine directly](../../packages/4o2-cli/README.md).
 

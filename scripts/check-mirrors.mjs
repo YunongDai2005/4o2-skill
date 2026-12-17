@@ -27,6 +27,7 @@ export function mirrorDifferences(main = companion()) {
   compare('tools/local.mjs', pub + 'tools/local.mjs');
   compare('sdk/local.mjs', pub + 'tools/local.mjs');
   compare('tools/setup.mjs', pub + 'tools/setup.mjs');
+  compare('tools/release.json', pub + 'tools/release.json');
   compare('tools/starter.html', pub + 'tools/starter.html');
   compare('dist/midnight-ferry.zip');
   compare('dist/midnight-ferry.zip.sha256');

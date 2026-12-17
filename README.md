@@ -7,9 +7,11 @@ import { ask } from "./sdk/4o2.mjs"
 const { outputText } = await ask("Write a short title.", "An owl landed on the pier.")
 ```
 
-Shared text needs no account or installation. The gateway tries available cyclic capacity in order (OpenCode Go, Groq, Google) and uses OpenAI as a cash fallback. A refusal can send the same text to another provider. When slots fill, public network groups served least recently go first. Several callers can share one group.
+Exported a Google AI Studio app? [Replace the browser key and prepare a self-hosted exit](packages/4o2-cli/README.md#google-ai-studio).
 
-With a private grant, use `ask(task, input, { token })` from a trusted host. Each provider attempt uses one reserved slot. An exhausted grant stops there. Keep tokens out of shipped games and pages. Capacity is best effort, with no guaranteed throughput for resale.
+Shared text needs no account or installation. The gateway uses healthy cyclic capacity from OpenCode Go, Groq and Google before any funded OpenAI fallback. A refusal can send the same text to another provider. When slots fill, public network groups served least recently go first. Several callers can share one group.
+
+With a private grant, use `ask(task, input, { token })` from a trusted host. A priority call dispatches once at most. The text receipt shows retired slots in `retired`. A pre-dispatch 429 spends nothing and creates no receipt. A refused dispatch still retires one slot. Keep tokens out of shipped games and pages. Capacity is best effort, with no guaranteed throughput for resale.
 
 | Try it | What to change |
 | --- | --- |
