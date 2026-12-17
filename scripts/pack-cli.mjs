@@ -25,8 +25,9 @@ export function pack(out, slug) {
     cpSync(join(root, directory), dir, { recursive: true });
     const manifest = JSON.parse(readFileSync(file, 'utf8'));
     writeFileSync(file, JSON.stringify({ ...manifest, repository: repo }, null, 2) + '\n');
-    const [item] = JSON.parse(execFileSync('npm', ['pack', '--offline', '--ignore-scripts', '--json',
+    const parsed = JSON.parse(execFileSync('npm', ['pack', '--offline', '--ignore-scripts', '--json',
       '--pack-destination', resolve(out)], { cwd: dir, encoding: 'utf8' }));
+    const item = Array.isArray(parsed) ? parsed[0] : parsed;
     return resolve(out, item.filename);
   } finally {
     rmSync(dir, { recursive: true, force: true });
