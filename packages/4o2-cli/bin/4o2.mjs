@@ -1,191 +1,111 @@
 #!/usr/bin/env node
-
-// client/cli.mjs
-import { readFile, writeFile } from "node:fs/promises";
-import { Readable } from "node:stream";
-import { pipeline } from "node:stream/promises";
-
-// client/core.mjs
-function operation() {
-  return Date.now() + "." + crypto.randomUUID();
-}
-function target(base, name) {
-  const url = new URL(base);
-  if (!/^[a-z][a-z0-9_-]{0,47}$/.test(name) || url.origin !== base || !(url.protocol === "https:" || url.protocol === "http:" && ["127.0.0.1", "[::1]", "localhost"].includes(url.hostname)))
-    throw new Error("Invalid capability or origin");
-  return base + "/v2/";
-}
-async function request(action, name, method, body, {
-  base = "https://4o2.org",
-  token,
-  signal,
-  op,
-  channel,
-  mode,
-  type,
-  credit
-}) {
-  const headers = {};
-  if (token) headers.Authorization = "Bearer " + token;
-  if (type) headers["Content-Type"] = type;
-  if (method === "POST") op ??= operation();
-  if (op) headers["Idempotency-Key"] = op;
-  if (channel) headers["X-4O2-Channel"] = channel;
-  if (mode) headers["X-4O2-Mode"] = mode;
-  if (credit !== void 0) headers["X-4O2-Credit"] = String(credit);
-  const init = {
-    method,
-    headers,
-    body,
-    signal,
-    duplex: "half",
-    redirect: "error",
-    credentials: "omit",
-    referrerPolicy: "no-referrer"
-  };
-  const res = await fetch(target(base, name) + action + "/" + name, init);
-  if (!res.ok) {
-    await res.body?.cancel();
-    throw Object.assign(new Error("4O2 " + res.status), { status: res.status, op });
-  }
-  return res;
-}
-var invoke = (name, body, options = {}) => request("invoke", name, "POST", body, options);
-var receipt = async (name, op, options = {}) => (await request("receipt", name, "GET", null, { ...options, op })).json();
-
-// client/sdk.mjs
-async function ask(task, input, { onText, send = invoke, name = "text", ...options } = {}) {
-  const res = await send(name, JSON.stringify([task, input]), { ...options, type: "application/json" });
-  const ndjson = res.headers.get("content-type")?.startsWith("application/x-ndjson");
-  let tail = "", data = "", outputText = "", done = false, size = 0;
-  function emit(value) {
-    if (done) throw new Error("Extra text event");
-    if (value.trim() === "[DONE]") {
-      done = true;
-      return;
-    }
-    const msg = JSON.parse(value);
-    if (msg.error) throw new Error("Provider error");
-    const text = ndjson ? msg.message?.content : msg.choices?.[0]?.delta?.content;
-    if (typeof text === "string" && text) {
-      outputText += text;
-      onText?.(text);
-    }
-    if (ndjson && msg.done) done = true;
-  }
-  function line(s) {
-    if (ndjson) {
-      if (s.trim()) emit(s);
-    } else if (s.startsWith("data:")) data += s.slice(5) + "\n";
-    else if (!s && data) {
-      emit(data);
-      data = "";
-    }
-  }
-  if (!res.body) throw new Error("Empty stream");
-  for await (const chunk of res.body.pipeThrough(new TextDecoderStream("utf-8", { fatal: true }))) {
-    if ((size += chunk.length) > 1048576) throw new Error("Text limit");
-    tail += chunk;
-    const lines = tail.split(/\r\n|\r|\n/);
-    tail = lines.pop() ?? "";
-    if (chunk.endsWith("\r")) tail = lines.pop() + "\r";
-    for (const item of lines) line(item);
-  }
-  line(tail.trimEnd());
-  line("");
-  if (!done || !outputText.trim()) throw new Error("Incomplete text stream");
-  return { outputText, op: res.headers.get("x-4o2-operation") };
-}
-
-// client/pair.mjs
-var unbase64 = (s) => Uint8Array.from(atob(s.replaceAll("-", "+").replaceAll("_", "/")), (c) => c.charCodeAt(0));
-function pairing(code) {
-  let bundle = code;
-  if (typeof bundle === "string" && bundle.startsWith("4o2drive2_"))
-    bundle = JSON.parse(new TextDecoder().decode(unbase64(bundle.slice(10))));
-  if (typeof bundle === "string" || bundle?.protocol !== "4o2-drive.v2" || !/^drv_tok_[\w-]{43}$/.test(bundle.token)) throw new Error("Invalid pairing");
-  return bundle;
-}
-function http(bundle, transport = "http") {
-  const { token, httpLoopbackUrl, httpsUrl } = pairing(bundle);
-  const base = transport === "http" ? httpLoopbackUrl : httpsUrl;
-  if (!base || (transport === "http" ? !/^http:\/\/(127\.0\.0\.1|\[::1\]):\d+$/.test(base) : transport !== "https" || !base?.startsWith("https://"))) throw new Error("Invalid Drive origin");
-  return (name, body, { type, signal } = {}) => invoke(name, body, { base, token, type, signal });
-}
-
-// client/cli.mjs
-var help = `4O2 \xB7 V2
+import{readFile as U,writeFile as j}from"node:fs/promises";import{spawnSync as D}from"node:child_process";import{Readable as C}from"node:stream";import{pipeline as F}from"node:stream/promises";function k(){return Date.now()+"."+crypto.randomUUID()}function _(t,e){let o=new URL(t);if(!/^[a-z][a-z0-9_-]{0,47}$/.test(e)||o.origin!==t||!/^https:\/\/|^http:\/\/(127\.0\.0\.1|\[::1\]|localhost)(:|$)/.test(t))throw Error("Invalid target");return t+"/v2/"}async function v(t,e,o,r,{base:a="https://4o2.org",token:n,signal:d,op:s,channel:i,mode:c,type:l,credit:f}){let u={};n&&(u.Authorization="Bearer "+n),l&&(u["Content-Type"]=l),o==="POST"&&(s??=k()),s&&(u["Idempotency-Key"]=s),i&&(u["X-4O2-Channel"]=i),c&&(u["X-4O2-Mode"]=c),f!==void 0&&(u["X-4O2-Credit"]=String(f));let h={method:o,headers:u,body:r,signal:d,duplex:"half",redirect:"error",credentials:"omit",referrerPolicy:"no-referrer"},w=await fetch(_(a,e)+t+"/"+e,h).catch(p=>{throw s&&p instanceof Error&&Object.assign(p,{op:s}),p});if(!w.ok)throw await w.body?.cancel(),Object.assign(Error("4O2 "+w.status),{status:w.status,op:s});return t==="invoke"?w:w.json()}var O=(t,e,o={})=>v("invoke",t,"POST",e,o),x=(t,e,o)=>v("receipt",t,"GET",null,{...o,op:e});async function b(t,e){let o=t.headers.get("content-type")?.startsWith("application/x-ndjson"),r="",a="",n="",d=!1,s=0;function i(l){if(d)throw Error("Invalid stream");if(!o&&l.trim()==="[DONE]"){d=!0;return}let f=JSON.parse(l);if(f.error)throw Error("Invalid stream");let u=f.choices?.[0],h=o?f.message?.content:u?.delta?.content;if(typeof h=="string"&&h&&(n+=h,e?.(h)),(o?f.done_reason:u?.finish_reason)==="length")throw Error("Truncated");o&&f.done===!0&&(d=!0)}function c(l){o?l.trim()&&i(l):l.startsWith("data:")?a+=l.slice(5)+`
+`:!l&&a&&(i(a),a="")}if(await t.body?.pipeThrough(new TextDecoderStream("utf-8",{fatal:!0})).pipeTo(new WritableStream({write(l){if((s+=l.length)>1048576)throw Error("Invalid stream");r+=l;let f=r.split(/\r\n|\r|\n/);r=f.pop()??"",l.endsWith("\r")&&(r=f.pop()+"\r");for(let u of f)c(u)}})),c(r.trimEnd()),c(""),!d||!n.trim())throw Error("Incomplete text stream");return n}async function T(t,e,{onText:o,send:r=O,name:a="text",...n}={}){let d=await r(a,JSON.stringify([t,e]),{...n,type:"application/json"}),s=d.headers.get("x-4o2-operation");try{return{outputText:await b(d,o),op:s}}catch(i){throw s&&i instanceof Error&&Object.assign(i,{op:s}),i}}var I=t=>Uint8Array.from(atob(t.replaceAll("-","+").replaceAll("_","/")),e=>e.charCodeAt(0));function A(t){let e=t;if(typeof e=="string"&&e.startsWith("4o2drive2_")&&(e=JSON.parse(new TextDecoder().decode(I(e.slice(10))))),typeof e=="string"||e?.protocol!=="4o2-drive.v2"||!/^drv_tok_[\w-]{43}$/.test(e.token))throw new Error("Invalid pairing");return e}function S(t,e="http"){let{token:o,httpLoopbackUrl:r,httpsUrl:a}=A(t),n=e==="http"?r:a;if(!n||(e==="http"?!/^http:\/\/(127\.0\.0\.1|\[::1\]):\d+$/.test(n):e!=="https"||!n?.startsWith("https://")))throw new Error("Invalid Drive origin");return(d,s,{type:i,signal:c}={})=>O(d,s,{base:n,token:o,type:i,signal:c,op:""})}var g=`4O2 \xB7 V2
+  4o2 studio [service.mjs]       Replace a Google AI Studio browser key with a text action
+  4o2 eject [worker.mjs]         Save a V2 text Worker for your own API key
   4o2 init [file.html]           Save a small browser example
   4o2 ask "Give it a title" "The tide came in at noon."
-  4o2 ask "Give it a title" < note.txt
+  4o2 --direct engine.json ask "Title" < note.txt
+  4o2 --local ask "Title" < note.txt
   4o2 invoke bytes < input.bin > output.bin
   4o2 receipt NAME OPERATION
-Set FOURO2_DRIVE to a private pair.json file for local calls.
-FOURO2_BASE selects an origin. FOURO2_TOKEN supplies a private grant.
-Set FOURO2_TRACE=1 to print a cloud operation ID on stderr.`;
-var page = `<!doctype html>
+Default: shared text, cyclic capacity first. No account or install needed.
+FOURO2_TOKEN spends a reserved slot per priority attempt. No throughput guarantee.
+--direct engine.json: Ollama, OpenAI-compatible or raw loopback.
+Keep local.mjs beside setup.mjs. Use a private owner-only JSON file.
+--local: optional Drive ticket. FOURO2_DRIVE: pairing file.
+FOURO2_BASE selects an origin.
+Set FOURO2_TRACE=1 to print a cloud operation ID on stderr.`;async function N(t,e,{type:o,signal:r}={}){let{FOURO2_DRIVE_BIN:a="4o2-drive",FOURO2_STATE_DIR:n}=process.env,s=D(a,n?["ticket","--state-dir",n]:["ticket"],{encoding:"utf8",timeout:5e3,stdio:["ignore","pipe","ignore"]});if(s.status!==0)throw Error("Check 4o2-drive help ticket and start 4o2-drive serve.");let i=JSON.parse(s.stdout);if(t!==i.name||!/^http:\/\/(127\.0\.0\.1|\[::1\]):\d+$/.test(i.base))throw Error("Check the Drive operation and loopback address.");let c=await fetch(i.base+"/v2/proof",{method:"POST",body:Buffer.from(i.token.slice(4),"base64url").subarray(0,19),signal:r,redirect:"error"});if(!c.ok||Buffer.from(await c.arrayBuffer()).toString("base64url")!==i.answer)throw Error("Drive changed");return O(t,e,{base:i.base,token:i.token,signal:r,type:o,op:""})}async function R(){let t=[],e=0;for await(let o of process.stdin){if((e+=o.length)>65536)throw Error("Text input exceeds 64 KiB");t.push(o)}return new TextDecoder("utf-8",{fatal:!0}).decode(Buffer.concat(t))}async function P(t){if(process.env.FOURO2_LOCAL!==void 0)throw Error("Choose one destination. Unset FOURO2_LOCAL and use --direct engine.json.");let e;if(t[0]==="--direct"){if(!t[1])throw Error(g);e=t[1],t=t.slice(2)}let o=t[0]==="--local",[r,a,n,...d]=o?t.slice(1):t;if((o||e)&&r!=="ask"&&r!=="invoke")throw Error(g);if(!r||r==="--help")return console.log(g);if(r==="--version")return console.log("2.0.0");if(n===void 0&&["studio","eject","init"].includes(r)){let p=r==="studio",m=r==="eject",E=a||(p?"service.mjs":m?"worker.mjs":"4o2.html");return await j(E,p?`const base = "https://4o2.org"
+const task = "Give this field observation a short title."
+
+function E(){return Date.now()+"."+crypto.randomUUID()}function y(t,a){let e=new URL(t);if(!/^[a-z][a-z0-9_-]{0,47}$/.test(a)||e.origin!==t||!/^https:\\/\\/|^http:\\/\\/(127\\.0\\.0\\.1|\\[::1\\]|localhost)(:|$)/.test(t))throw Error("Invalid target");return t+"/v2/"}async function O(t,a,e,s,{base:l="https://4o2.org",token:p,signal:c,op:n,channel:f,mode:u,type:r,credit:o}){let i={};p&&(i.Authorization="Bearer "+p),r&&(i["Content-Type"]=r),e==="POST"&&(n??=E()),n&&(i["Idempotency-Key"]=n),f&&(i["X-4O2-Channel"]=f),u&&(i["X-4O2-Mode"]=u),o!==void 0&&(i["X-4O2-Credit"]=String(o));let h={method:e,headers:i,body:s,signal:c,duplex:"half",redirect:"error",credentials:"omit",referrerPolicy:"no-referrer"},d=await fetch(y(l,a)+t+"/"+a,h).catch(m=>{throw n&&m instanceof Error&&Object.assign(m,{op:n}),m});if(!d.ok)throw await d.body?.cancel(),Object.assign(Error("4O2 "+d.status),{status:d.status,op:n});return t==="invoke"?d:d.json()}var w=(t,a,e={})=>O("invoke",t,"POST",a,e);async function x(t,a){let e=t.headers.get("content-type")?.startsWith("application/x-ndjson"),s="",l="",p="",c=!1,n=0;function f(r){if(c)throw Error("Invalid stream");if(!e&&r.trim()==="[DONE]"){c=!0;return}let o=JSON.parse(r);if(o.error)throw Error("Invalid stream");let i=o.choices?.[0],h=e?o.message?.content:i?.delta?.content;if(typeof h=="string"&&h&&(p+=h,a?.(h)),(e?o.done_reason:i?.finish_reason)==="length")throw Error("Truncated");e&&o.done===!0&&(c=!0)}function u(r){e?r.trim()&&f(r):r.startsWith("data:")?l+=r.slice(5)+\`
+\`:!r&&l&&(f(l),l="")}if(await t.body?.pipeThrough(new TextDecoderStream("utf-8",{fatal:!0})).pipeTo(new WritableStream({write(r){if((n+=r.length)>1048576)throw Error("Invalid stream");s+=r;let o=s.split(/\\r\\n|\\r|\\n/);s=o.pop()??"",r.endsWith("\\r")&&(s=o.pop()+"\\r");for(let i of o)u(i)}})),u(s.trimEnd()),u(""),!c||!p.trim())throw Error("Incomplete text stream");return p}async function g(t,a,{onText:e,send:s=w,name:l="text",...p}={}){let c=await s(l,JSON.stringify([t,a]),{...p,type:"application/json"}),n=c.headers.get("x-4o2-operation");try{return{outputText:await x(c,e),op:n}}catch(f){throw n&&f instanceof Error&&Object.assign(f,{op:n}),f}}function D(t){return g(task,t,{base})}export{D as title};
+`:m?`// V2 text Worker. Put your own access and spend limits in front of this route.
+// API_KEY is a server secret. UPSTREAM is a full HTTPS chat completions URL.
+export default {
+  async fetch(request, { APP_ORIGIN, API_KEY, UPSTREAM, MODEL }) {
+    const { method, headers, signal } = request
+    const url = new URL(request.url)
+    const origin = headers.get('origin')
+    const cors = {
+      'access-control-allow-origin': APP_ORIGIN,
+      'access-control-allow-methods': 'POST',
+      'access-control-allow-headers': 'Content-Type, Idempotency-Key',
+      'cache-control': 'no-store'
+    }
+    const fail = status => new Response(null, { status, headers: cors })
+    if (url.pathname !== '/v2/invoke/text' || url.search) return fail(404)
+    if (!APP_ORIGIN || origin && origin !== APP_ORIGIN || headers.has('authorization')) return fail(403)
+    if (method === 'OPTIONS') return fail(204)
+    if (method !== 'POST') return fail(405)
+    if (!API_KEY || !MODEL || !UPSTREAM?.startsWith('https://')) return fail(503)
+    let pair
+    try {
+      const bytes = new Uint8Array(16384)
+      let n = 0
+      for await (const chunk of request.body) {
+        if (n + chunk.length > bytes.length) return fail(413)
+        bytes.set(chunk, n)
+        n += chunk.length
+      }
+      pair = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes.subarray(0, n)))
+      if (!Array.isArray(pair) || pair.length !== 2 || pair.some(x => typeof x !== 'string' || !x.trim())) return fail(400)
+    } catch { return fail(400) }
+    try {
+      const res = await fetch(UPSTREAM, {
+        method, signal, redirect: 'manual',
+        headers: { authorization: 'Bearer ' + API_KEY, 'content-type': 'application/json' },
+        body: JSON.stringify({ model: MODEL, stream: true, max_completion_tokens: 512,
+          messages: [{ role: 'system', content: pair[0] }, { role: 'user', content: pair[1] }] })
+      })
+      if (!res.ok || !res.body || !/^text\\/event-stream(;|$)/i.test(res.headers.get('content-type'))) {
+        await res.body?.cancel()
+        return fail(502)
+      }
+      return new Response(res.body, { headers: { ...cors, 'content-type': 'text/event-stream' } })
+    } catch { return fail(502) }
+  }
+}
+`:`<!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
-<title>Field notes</title>
+<title>Field notes \xB7 4O2</title>
+<style>
+body{max-width:33rem;margin:9vh auto;padding:1rem;font:1rem/1.45 system-ui}
+textarea,button{display:block;box-sizing:border-box;font:inherit;padding:.65rem 1rem;margin:.6rem 0}
+textarea{width:100%;min-height:7rem}button{background:#195b4c;color:white}output{font:1.4rem Georgia,serif;overflow-wrap:anywhere}
+</style>
+<h1>Field notes</h1>
 <label>Note <textarea id="note">The tide came in at noon.</textarea></label>
 <button id="go">Give it a title</button>
-<p>A model provider receives the note when you click.</p>
+<p>Multiple providers may receive this note when you click.</p>
 <output id="result"></output>
-<script src="https://4o2.org/4o2.js"></script>
+<script>(()=>{function E(){return Date.now()+"."+crypto.randomUUID()}function O(r,a){let e=new URL(r);if(!/^[a-z][a-z0-9_-]{0,47}$/.test(a)||e.origin!==r||!/^https:\\/\\/|^http:\\/\\/(127\\.0\\.0\\.1|\\[::1\\]|localhost)(:|$)/.test(r))throw Error("Invalid target");return r+"/v2/"}async function y(r,a,e,s,{base:l="https://4o2.org",token:p,signal:c,op:n,channel:f,mode:u,type:t,credit:o}){let i={};p&&(i.Authorization="Bearer "+p),t&&(i["Content-Type"]=t),e==="POST"&&(n??=E()),n&&(i["Idempotency-Key"]=n),f&&(i["X-4O2-Channel"]=f),u&&(i["X-4O2-Mode"]=u),o!==void 0&&(i["X-4O2-Credit"]=String(o));let h={method:e,headers:i,body:s,signal:c,duplex:"half",redirect:"error",credentials:"omit",referrerPolicy:"no-referrer"},d=await fetch(O(l,a)+r+"/"+a,h).catch(m=>{throw n&&m instanceof Error&&Object.assign(m,{op:n}),m});if(!d.ok)throw await d.body?.cancel(),Object.assign(Error("4O2 "+d.status),{status:d.status,op:n});return r==="invoke"?d:d.json()}var w=(r,a,e={})=>y("invoke",r,"POST",a,e);async function g(r,a){let e=r.headers.get("content-type")?.startsWith("application/x-ndjson"),s="",l="",p="",c=!1,n=0;function f(t){if(c)throw Error("Invalid stream");if(!e&&t.trim()==="[DONE]"){c=!0;return}let o=JSON.parse(t);if(o.error)throw Error("Invalid stream");let i=o.choices?.[0],h=e?o.message?.content:i?.delta?.content;if(typeof h=="string"&&h&&(p+=h,a?.(h)),(e?o.done_reason:i?.finish_reason)==="length")throw Error("Truncated");e&&o.done===!0&&(c=!0)}function u(t){e?t.trim()&&f(t):t.startsWith("data:")?l+=t.slice(5)+\`
+\`:!t&&l&&(f(l),l="")}if(await r.body?.pipeThrough(new TextDecoderStream("utf-8",{fatal:!0})).pipeTo(new WritableStream({write(t){if((n+=t.length)>1048576)throw Error("Invalid stream");s+=t;let o=s.split(/\\r\\n|\\r|\\n/);s=o.pop()??"",t.endsWith("\\r")&&(s=o.pop()+"\\r");for(let i of o)u(i)}})),u(s.trimEnd()),u(""),!c||!p.trim())throw Error("Incomplete text stream");return p}async function x(r,a,{onText:e,send:s=w,name:l="text",...p}={}){let c=await s(l,JSON.stringify([r,a]),{...p,type:"application/json"}),n=c.headers.get("x-4o2-operation");try{return{outputText:await g(c,e),op:n}}catch(f){throw n&&f instanceof Error&&Object.assign(f,{op:n}),f}}globalThis.O4O2={ask:x};})();
+</script>
 <script>
-const go=document.querySelector('#go'), result=document.querySelector('#result');
+const [note,go,result]=document.querySelectorAll("#note,#go,#result");
+let job;
+note.oninput=()=>{
+  job?.abort();
+  result.value='';
+  go.disabled=false;
+};
 go.onclick=async()=>{
+  const task="Write a short title.", input=note.value;
+  if (!input.trim()) return note.focus();
+  const bytes=new Blob([JSON.stringify([task,input])]).size;
+  if (bytes>16384) return result.value=bytes+" / 16384 UTF-8 bytes. Shorten the note.";
+  job=new AbortController();
+  const {signal}=job;
   go.disabled=true;
-  result.textContent='';
+  result.value='';
   try {
-    const note=document.querySelector('#note').value;
-    await O4O2.ask("Write a short title.",note,{onText:s=>result.textContent+=s});
-  } catch {result.textContent="Title unavailable. Your note is still here."}
-  finally {go.disabled=false}
+    await O4O2.ask(task,input,{signal,onText:s=>{if(!signal.aborted) result.value+=s}});
+  } catch (e) {
+    if (!signal.aborted) result.value=e.status===429 ? "Busy" : e.message==="Truncated" ? "Truncated" : "Title unavailable";
+  }
+  finally {if(!signal.aborted) go.disabled=false}
 };
 </script></html>
-`;
-async function stdin() {
-  const chunks = [];
-  let length = 0;
-  for await (const chunk of process.stdin) {
-    if ((length += chunk.length) > 65536) throw Error("Text input exceeds 64 KiB");
-    chunks.push(chunk);
-  }
-  return Buffer.concat(chunks).toString();
-}
-async function main([command, name, value, ...extra]) {
-  if (!command || command === "--help") return console.log(help);
-  if (command === "--version") return console.log("2.0.0");
-  if (command === "init" && !value) {
-    const file2 = name || "4o2.html";
-    await writeFile(file2, page, { flag: "wx" });
-    return console.log("Saved " + file2);
-  }
-  if (!name || extra.length) throw Error(help);
-  const { FOURO2_BASE: base, FOURO2_TOKEN: token, FOURO2_DRIVE: file, FOURO2_TRACE: trace } = process.env;
-  if (file && (base || token || command === "receipt")) throw Error("Choose one destination");
-  const send = file ? http(JSON.parse(await readFile(file, "utf8"))) : invoke;
-  const options = { base, token, signal: AbortSignal.timeout(12e4), op: operation() };
-  if (command === "receipt" && value) return console.log(JSON.stringify(await receipt(name, value, options)));
-  if (!file && trace === "1") console.error(options.op);
-  if (command === "ask") {
-    await ask(name, value ?? await stdin(), { ...options, send, onText: (s) => process.stdout.write(s) });
-    return process.stdout.write("\n");
-  }
-  if (command === "invoke" && !value) {
-    const body = Readable.toWeb(process.stdin, { strategy: { highWaterMark: 1 } });
-    const r = await send(
-      name,
-      /** @type {ReadableStream} */
-      body,
-      options
-    );
-    if (r.body) await pipeline(r.body, process.stdout);
-    return;
-  }
-  throw Error(help);
-}
-main(process.argv.slice(2)).catch((error) => {
-  console.error(error.code === "EEXIST" ? "File exists. Choose a new name." : error instanceof SyntaxError ? "Invalid JSON" : error.message);
-  process.exitCode = 1;
-});
+`,{flag:"wx"}),console.log("Saved "+E+(m?". Set API_KEY, MODEL, UPSTREAM and APP_ORIGIN on your host.":p?". Remove client keys, Vite key injection and the Google browser SDK. Rotate any exposed key.":""))}if(!a||d.length)throw Error(g);let{FOURO2_BASE:s,FOURO2_TOKEN:i,FOURO2_DRIVE:c,FOURO2_TRACE:l}=process.env;if(e!==void 0){if(!e||o||c||s||i)throw Error("Choose one destination");let{direct:p}=await import("./local.mjs");return p(e,r,a,n,R)}if(o&&c||(c||o)&&(s||i||r==="receipt"))throw Error("Choose one destination");let f=o?N:c?S(JSON.parse(await U(c,"utf8"))):O,u=r==="ask"?n??await R():"",h={base:s,token:i,signal:AbortSignal.timeout(12e4),op:k()};if(r==="receipt"&&n)return console.log(JSON.stringify(await x(a,n,h)));let w=p=>{p&&l==="1"&&console.error(p)};if(r==="ask"){let{op:p}=await T(a,u,{...h,send:f,onText:m=>process.stdout.write(m)});return w(p),process.stdout.write(`
+`)}if(r==="invoke"&&!n){let p=C.toWeb(process.stdin,{strategy:{highWaterMark:1}}),m=await f(a,p,h),E=m.headers.get("x-4o2-operation");if(m.body)try{await F(m.body,process.stdout)}catch(y){throw E&&y instanceof Error&&Object.assign(y,{op:E}),y}w(E);return}throw Error(g)}P(process.argv.slice(2)).catch(t=>{t.op&&process.env.FOURO2_TRACE==="1"&&console.error(t.op),console.error(t.code==="EEXIST"?"File exists. Choose a new name.":t instanceof SyntaxError?"Invalid JSON":t.message),t.op&&process.env.FOURO2_TRACE!=="1"&&console.error("Operation "+t.op),process.exitCode=1});

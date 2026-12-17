@@ -1,11 +1,12 @@
 {
   "name": "create-4o2",
   "version": "2.0.0",
-  "description": "Stream text or bytes to a 4O2 capability or a paired Drive.",
+  "description": "Ask the shared pool or run text and bytes on your local engine.",
   "homepage": "https://4o2.org/docs",
   "license": "MIT",
   "type": "module",
   "bin": { "create-4o2": "bin/4o2.mjs", "4o2": "bin/4o2.mjs" },
+  "exports": { "./local": "./bin/local.mjs" },
   "files": ["bin/", "README.md", "LICENSE"],
   "engines": { "node": ">=22" }
 }

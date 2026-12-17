@@ -1,0 +1,4 @@
+# The release mirrors are byte-identical on all checkouts.
+* text=auto eol=lf
+*.ico binary
+dist/*.zip binary

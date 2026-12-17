@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
@@ -18,12 +19,20 @@ test('release entry points, examples and copy stay on V2', () => {
     for (const file of readdirSync(dir, { recursive: true })) {
       if (!/\.(html|md|json|js|mjs|gd|jslib)$/.test(file)) continue;
       const s = read(dir + '/' + file);
-      assert.doesNotMatch(s, /\/v1\b|taskId|\.connect\(|4o2drive1_|不是|并非/i, file);
+      // The Node-only adapter speaks the engine's native OpenAI dialect.
+      const checked = file.endsWith('local.mjs') ? s.replaceAll('/v1/models', '')
+        .replaceAll('/v1/chat/completions', '').replaceAll('/v1$/', '') : s;
+      assert.doesNotMatch(checked, /\/v1\b|taskId|\.connect\(|4o2drive1_|不是|并非/i, file);
       for (const [, script] of s.matchAll(/<script>([\s\S]*?)<\/script>/g)) {
         if (file.endsWith('.html')) new Script(script);
       }
     }
   }
+  const file = 'dist/midnight-ferry.zip';
+  const hash = createHash('sha256').update(readFileSync(file)).digest('hex');
+  assert.equal(read(file + '.sha256'), hash + '  midnight-ferry.zip\n');
+  assert.equal(execFileSync('unzip', ['-Z1', file], { encoding: 'utf8' }), 'index.html\n');
+  assert.ok(read('examples/itchio-html5-npc-dialogue/index.html').includes(read('LICENSE')));
   assert.ok(readFileSync('examples/itchio-html5-npc-dialogue/index.html').equals(
     execFileSync('unzip', ['-p', 'dist/midnight-ferry.zip', 'index.html'])));
 });

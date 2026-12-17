@@ -1,7 +1,7 @@
 {
   "$schema": "https://context7.com/schema/context7.json",
   "projectTitle": "4O2 V2",
-  "description": "Stream text and arbitrary bytes from a small tool or use a paired Drive.",
+  "description": "Ask the shared pool, call a running local engine directly, or link an optional desktop bridge.",
   "folders": ["skills/4o2-connect", "examples", "packages/4o2-cli"],
   "rules": [
     "Use ask for text. Pass a File or stream to invoke for a private binary service.",
