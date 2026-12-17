@@ -8,7 +8,7 @@ const { outputText } = await ask("Write a title.", "An owl landed on the pier.")
 console.log(outputText)
 ```
 
-From a terminal with Node 22+ run `npx create-4o2@2.0.0 ask "Title" "A boat at dusk."` Or save [note.html](tools/starter.html). The file opens offline and requests a shared reply on click.
+From a terminal with Node 22+ run `npx create-4o2@2.0.1 ask "Title" "A boat at dusk."` Or save [note.html](tools/starter.html). The file opens offline and requests a shared reply on click.
 
 ## Examples
 

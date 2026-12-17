@@ -27,7 +27,7 @@ export function mirrorDifferences(main = companion()) {
   const { skills: [entry] } = JSON.parse(readFileSync(join(main, pub, '.well-known/skills/index.json'), 'utf8'));
   const { version } = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
   if (!skill.includes('name: ' + entry.name + '\ndescription: ' + entry.description + '\n') ||
-      !skill.includes('(v' + version + ')')) mismatches.push('skill metadata');
+      !skill.includes('npx create-4o2@' + version + ' ask ')) mismatches.push('skill metadata');
   const link = 'https://parts.4o2.org/v2/';
   for (const path of ['README.md', 'SKILL.md'])
     if (!readFileSync(join(root, path), 'utf8').includes(link)) mismatches.push(path + ' discovery');

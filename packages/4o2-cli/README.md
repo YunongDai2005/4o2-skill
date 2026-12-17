@@ -15,7 +15,7 @@ Use `FOURO2_TOKEN` for private CLI calls. The public text limit is 16,384 UTF-8 
 
 ## Google AI Studio
 
-For a text-only Vite or HTML export, save [setup.mjs](https://4o2.org/tools/setup.mjs) and run `node setup.mjs studio` (installed CLI `create-4o2 studio`). This writes a self-contained `service.mjs`. Existing files stay untouched.
+For a text-only Vite or HTML export, save [setup.mjs](https://4o2.org/tools/setup.mjs) and run `node setup.mjs studio` (installed CLI `create-4o2 studio`). This writes a self-contained `service.mjs`. Existing files stay untouched. Use `title(note, { signal, onText })` for cancellation and previews.
 
 1. Remove the old Google client and key literals. Delete the `GEMINI_API_KEY` injection from Vite’s `define`, any client env aliases and unused `loadEnv` code. Run `npm uninstall @google/genai` if unused. Revoke exposed keys and remove old public builds.
 2. Copy the original text instruction into `task` in service.mjs. Import the action from your Vite service or a browser module. Keep the input editable and tell users that multiple providers may receive shared requests.
@@ -31,7 +31,7 @@ const { outputText } = await title(note)
 
 Run `node setup.mjs eject` (installed CLI `create-4o2 eject`). Host the generated `worker.mjs` on your own Worker. Set the server secret `API_KEY`, a model ID in `MODEL`, a full HTTPS OpenAI-compatible chat completions URL in `UPSTREAM`, and the exact browser origin in `APP_ORIGIN`. The upstream must support streaming and `max_completion_tokens`. Add access controls and spending limits before opening traffic. Origin checks alone cannot authenticate callers.
 
-Change one line in service.mjs and rebuild.
+Use exact origins for `base` and `APP_ORIGIN` (no path or trailing slash). Change one line in service.mjs and rebuild.
 
 ```js
 const base = "https://api.example"
@@ -97,6 +97,6 @@ The CLI asks Drive for one call permit through a local pipe. Set `FOURO2_DRIVE_B
 
 For a private capability, provide `FOURO2_TOKEN` through the environment. Choose your gateway with `FOURO2_BASE`. Pipe binary data with `node setup.mjs invoke bytes < in.wav > out.wav`. The operator defines the capability name and accepted format.
 
-Set `FOURO2_TRACE=1` to write a server-confirmed operation ID to stderr. Use `node setup.mjs receipt text OPERATION` to inspect the debit. A failed stream can leave partial output. Write to a temporary file and check the exit code before replacing a destination.
+Set `FOURO2_TRACE=1` to log an operation ID to stderr. A local ID can precede admission. A shared 429 may follow dispatch. Use `node setup.mjs receipt text OPERATION` to inspect the debit. A failed stream can leave partial output. Write to a temporary file and check the exit code before replacing a destination.
 
 [Browser and HTTP guide](https://4o2.org/docs) · contact@4o2.org

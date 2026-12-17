@@ -32,7 +32,14 @@ test('release tarball supplies npm provenance and installs both commands in an e
   const manifest = JSON.parse(execFileSync('tar', ['-xOf', archive, 'package/package.json']));
   assert.deepEqual(manifest.repository, repo);
   assert.equal(repo.directory, 'packages/4o2-cli');
-  assert.equal(manifest.version, '2.0.0');
+  assert.equal(manifest.version, '2.0.1');
+  assert.equal(manifest.version, JSON.parse(readFileSync('tools/release.json')).version);
+  assert.equal(manifest.version, JSON.parse(readFileSync('package.json')).version);
+  for (const file of ['README.md', 'SKILL.md']) {
+    const doc = readFileSync(file, 'utf8');
+    assert.ok(doc.includes('npx create-4o2@' + manifest.version + ' ask '), file);
+  }
+  assert.ok(readFileSync('SKILL.md', 'utf8').includes('4o2-drive 2.0.0 from source (v2.0.0)'));
   assert.deepEqual(execFileSync('tar', ['-tzf', archive], { encoding: 'utf8' }).trim().split('\n').sort(),
     ['package/LICENSE', 'package/README.md', 'package/bin/4o2.mjs', 'package/bin/local.mjs', 'package/package.json']);
   const cwd = join(dir, 'new project');
