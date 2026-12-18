@@ -12,6 +12,8 @@ From a terminal with Node 22+ run `npx create-4o2@2.0.1 ask "Title" "A boat at d
 
 ## Examples
 
+- [Play the HTML game](https://play.4o2.org/#sky) · [Make a CSS palette](https://play.4o2.org/#theme) · [Try an issue form](https://play.4o2.org/#issue). Use public examples. The limited trial sends on click and can reach several providers.
+
 - [Checklist](examples/00-five-line-quickstart.html) and [feedback tags](examples/github-pages-text-classifier/) keep the draft editable.
 - [Field log](examples/local-first-delegation/) checks the signal locally. Review the text before sending.
 - [p5.js](examples/openprocessing-tide-origami/) · [Godot and Unity](examples/game-engines/)
