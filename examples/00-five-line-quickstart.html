@@ -18,6 +18,7 @@ output{overflow-wrap:anywhere;white-space:pre-wrap}
 <label for="draft">Rough note</label>
 <textarea id="draft" rows="3" maxlength="4096">Friday at 8 bring 2 mugs to the west pier. Check the tide first.</textarea>
 <button id="tidy">Make checklist</button>
+<button id="stop-tidy" hidden>Stop</button>
 <p class="hint">Multiple providers may receive your note.</p>
 <output id="result" for="draft"></output>
 </main>
@@ -29,7 +30,12 @@ output{overflow-wrap:anywhere;white-space:pre-wrap}
 const input = document.querySelector('#draft');
 const result = document.querySelector('#result');
 const button = document.querySelector('#tidy');
+const stopButton = document.querySelector('#stop-tidy');
 let job;
+stopButton.onclick = () => {
+  job?.abort();
+  result.textContent = 'Stopped. Your note may already have reached a provider.';
+};
 input.oninput = () => { job?.abort(); result.textContent = ''; };
 button.onclick = async () => {
   if (!input.value.trim()) return input.focus();
@@ -37,17 +43,23 @@ button.onclick = async () => {
   if (new Blob([JSON.stringify([task,input.value])]).size > 16384)
     return result.textContent = 'Shorten the note to fit 16,384 UTF-8 bytes including the instruction and JSON.';
   button.disabled = true;
+  stopButton.hidden = false;
   result.textContent = 'Reading…';
   job = new AbortController();
   let reply = '';
   try {
-    await O4O2.ask(task,input.value,{
-      signal: AbortSignal.any([job.signal,AbortSignal.timeout(12000)]),
-      onText: piece => { if (!job.signal.aborted) result.textContent = reply += piece; }
+    const { outputText } = await O4O2.ask(task,input.value,{
+      signal: job.signal,
+      onText: piece => { if (!job.signal.aborted) result.textContent = 'Preview · ' + (reply += piece); }
     });
+    if (!job.signal.aborted) result.textContent = outputText;
   } catch {
     if (!job.signal.aborted) result.textContent = 'Checklist unavailable. Your draft is intact.';
-  } finally { button.disabled = false; }
+  } finally {
+    job = undefined;
+    stopButton.hidden = true;
+    button.disabled = false;
+  }
 };
 </script>
 </html>

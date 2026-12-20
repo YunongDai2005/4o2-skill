@@ -16,7 +16,9 @@ const { ask } = await import("https://4o2.org/4o2.mjs")
 const { outputText, op } = await ask("Write a title.", "A boat at dusk.")
 ```
 
-Shared text needs no account or key. For offline loading, embed https://4o2.org/4o2.js and call `O4O2.ask` on click. Ignore stale replies after edits. For streaming, pass `{ onText: console.log, signal: AbortSignal.timeout(12000) }`. Render as text. Keep partial replies separate. Let game code decide outcomes.
+Shared text needs no account or key. For offline loading, embed https://4o2.org/4o2.js and call `O4O2.ask` on click. For each turn create `const job = new AbortController()`. Pass `{ signal: job.signal, onText: showPreview }` to `ask`. Render previews as plain text. On Stop or edit call `job.abort()`, clear the preview and ignore late results. Only use the final `outputText` after validation. Keep content out of logs. Let game code decide outcomes.
+
+The SDK sets no timer for shared text. A 12-second app deadline includes queuing, provider switches and streaming. Give slower tasks a Stop button. Cancellation can follow dispatch.
 
 ## Terminal
 
@@ -33,9 +35,11 @@ Preview https://4o2.org/tools/starter.html or save https://4o2.org/tools/note as
 
 POST https://4o2.org/v2/invoke/text with a JSON pair of nonblank strings `[task,input]` up to 16,384 UTF-8 bytes including JSON. Read SSE `choices[0].delta.content` to `[DONE]`. Reject empty results, errors and `finish_reason: "length"`. Eligible shared refusals (429 or 503) can advance to another provider.
 
+Ask for one short answer. The current shared pool requests at most 512 output tokens, which may include reasoning. The whole upstream stream must fit in 262,144 bytes, including framing. A completed receipt describes transport. Discard the preview if `ask` throws, including `Truncated`.
+
 For priority, pass `{ token }` to `ask` on a trusted server. A dispatch retires one slot even on refusal. A pre-dispatch 429 creates no receipt. Keep grants out of clients, logs and URLs.
 
-For raw HTTP save `Date.now()+"."+crypto.randomUUID()` immediately before POST (clock within 60 s). Send it as `Idempotency-Key`. A shared 429 can follow dispatch and omit `X-4O2-Operation`. Reuse the key and authorization on `GET /v2/receipt/text`. In the SDK check `error.op`. An ID can precede admission. Read `state`, `cost` and `retired` (cyclic slots). A completed transfer can still be truncated. A 409 can mean duplicate. Never replay automatically.
+For raw HTTP save `Date.now()+"."+crypto.randomUUID()` immediately before POST (within 60 s of server time even after queuing). Send it as `Idempotency-Key`. A shared 429 can follow dispatch and omit `X-4O2-Operation`. Reuse the key and authorization on `GET /v2/receipt/text`. In the SDK check `error.op`. An ID can precede admission. Read `state`, `cost` and `retired` (cyclic slots). For an unexpected 400 check the device clock and pair. A 409 can mean duplicate. Never replay automatically.
 
 ## Private files
 
