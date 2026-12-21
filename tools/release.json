@@ -1,17 +1,18 @@
 {
   "version": "2.0.1",
   "sha256": {
-    "4o2.mjs": "40e31adf436732e3f268ef6d58364b6de4238c9aa7b1a138753910a707bdca04",
-    "4o2.js": "0144cc4386b7f7007c7ed8727e76a585d9fa722552799f6f396eee7689ef1525",
+    "4o2.mjs": "e273dbe579e26dd80947f28a0797da26969f771ebd663c3c9a557f1db83c0fcc",
+    "4o2.js": "0cf513fc6bd8dba58d1fe0e3fdda3f15022fd463e1f19692db07c19e24da07c8",
+    "player.mjs": "71c214aeeb1f8dc17835c5c2e2d3340ef7f56bd738d9e6357a696e9bc96d7d14",
     "bytes.mjs": "fe8bd8321c0a700e83837936c91f3f50de00dee51e2ef1a33769d538eee43ca2",
     "drive.mjs": "27fbd85e700a95305f2f9f262ff3b5dafe117ce24e2599c2f974091217c15f2c",
     "link.mjs": "ccff9dcf211dab9a51f8fb760becf247ddda317c2072714d0c6a9bc372e3c579",
     "prefix.mjs": "2d4fd2c3e7c1af749cdde172e8c61c8b650c7978180604e3c8375cb0212848cc",
     "q1.mjs": "0896b2350d18840eb8444ed4038eea6e34b3f00f5567e539611b4b10f2351e66",
     "zerosum.mjs": "f116520e6f65a098ed9a3a5f2376c47b48dfe3d611c6a6876fa1cff7ca06201a",
-    "tools/local.mjs": "f0dbbb45594d24b57b2771921cc96158ef67a0e2f7af2534ea6a0c15299dc4c1",
-    "tools/setup.mjs": "30d1042752411597cfc769905dd3ed28833001d2143d19484dba05658fd6743b",
-    "tools/starter.html": "806202a1cf93d4d0ad1487af6be71cdf0a5f2b1a3a449232a98dcd1252c17114",
-    ".well-known/skills/4o2-connect/SKILL.md": "87ebe1711e780f91eee90eb3d41a7d88816d3e2d738f2eb81d8dd717ae6baac4"
+    "tools/local.mjs": "157582d59b14b6411b60f260f7c987e1805da6c57771a37455dc18eecf1bfdbc",
+    "tools/setup.mjs": "7007c694116af564390201775c70fb016ef7b60d2ca5fd59afa8c6b5881c16da",
+    "tools/starter.html": "3a0ee86b0024e1967764de490f0bbaf13ff86605cb8de2675011d4ec78b2f36c",
+    ".well-known/skills/4o2-connect/SKILL.md": "0e2c064264174231b65c191491d908f2b993b4480fa782dd9cf9be01eddc98ec"
   }
 }

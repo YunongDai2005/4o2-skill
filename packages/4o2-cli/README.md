@@ -11,7 +11,7 @@ Shared text needs no account or installation. The gateway uses healthy cyclic ca
 
 With a private grant, use `ask(task, input, { token })` from a trusted host. A priority call dispatches once at most. The text receipt shows retired slots in `retired`. A pre-dispatch 429 spends nothing and creates no receipt. A refused dispatch still retires one slot. Keep tokens out of shipped games and pages. Capacity is best effort, with no guaranteed throughput for resale.
 
-Use `FOURO2_TOKEN` for private CLI calls. The public text limit is 16,384 UTF-8 bytes including the JSON pair. Keep the original input if a request fails.
+Use `FOURO2_TOKEN` for private CLI calls. The public text limit is 65,536 UTF-8 bytes including the JSON pair. Public output defaults to 2,048 tokens with a 2 MiB SSE cap. Keep the original input if a request fails.
 
 ## Google AI Studio
 

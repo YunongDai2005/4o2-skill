@@ -33,9 +33,9 @@ Preview https://4o2.org/tools/starter.html or save https://4o2.org/tools/note as
 
 ## HTTP and receipts
 
-POST https://4o2.org/v2/invoke/text with a JSON pair of nonblank strings `[task,input]` up to 16,384 UTF-8 bytes including JSON. Read SSE `choices[0].delta.content` to `[DONE]`. Reject empty results, errors and `finish_reason: "length"`. Eligible shared refusals (429 or 503) can advance to another provider.
+POST https://4o2.org/v2/invoke/text with a JSON pair of nonblank strings `[task,input]` up to 65,536 UTF-8 bytes including JSON. Read SSE `choices[0].delta.content` to `[DONE]`. Reject empty results, errors and `finish_reason: "length"`. Eligible shared refusals (429 or 503) can advance to another provider.
 
-Ask for one short answer. The current shared pool requests at most 512 output tokens, which may include reasoning. The whole upstream stream must fit in 262,144 bytes, including framing. A completed receipt describes transport. Discard the preview if `ask` throws, including `Truncated`.
+Public text defaults to 2,048 output tokens including reasoning. Choose 512, 1024, 2048, 4096 or 5120 via `ask(task, input, { tier: 4096 })` or `[task,input,4096]`. The last two skip Groq. The seven-day maintenance log includes plaintext Origin, a salted IP hash and usage metadata. The whole upstream stream must fit in 2,097,152 bytes, including framing. A completed receipt describes transport. Discard the preview if `ask` throws, including `Truncated`.
 
 For priority, pass `{ token }` to `ask` on a trusted server. A dispatch retires one slot even on refusal. A pre-dispatch 429 creates no receipt. Keep grants out of clients, logs and URLs.
 
