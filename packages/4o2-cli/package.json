@@ -1,6 +1,6 @@
 {
   "name": "create-4o2",
-  "version": "2.0.1",
+  "version": "2.0.2",
   "keywords": ["keyless-ai", "github-pages", "ai-studio", "ollama", "webtransport", "godot", "unity", "static-site"],
   "description": "Ask the shared pool or run text and bytes on your local engine.",
   "homepage": "https://4o2.org/docs",

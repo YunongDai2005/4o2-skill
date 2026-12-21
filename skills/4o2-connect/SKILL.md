@@ -22,7 +22,7 @@ The SDK sets no timer for shared text. A 12-second app deadline includes queuing
 
 ## Terminal
 
-Use Node 22+. Run `npx create-4o2@2.0.1 ask "Title" "A boat at dusk."` or save https://4o2.org/tools/setup.mjs in a fresh directory. Check https://4o2.org/tools/release.json when downloading modules.
+Use Node 22+. Run `npx create-4o2@2.0.2 ask "Title" "A boat at dusk."` or save https://4o2.org/tools/setup.mjs in a fresh directory. Check https://4o2.org/tools/release.json when downloading modules.
 
 ```sh
 node setup.mjs init note.html

@@ -1,5 +1,5 @@
 {
-  "version": "2.0.1",
+  "version": "2.0.2",
   "sha256": {
     "4o2.mjs": "e273dbe579e26dd80947f28a0797da26969f771ebd663c3c9a557f1db83c0fcc",
     "4o2.js": "0cf513fc6bd8dba58d1fe0e3fdda3f15022fd463e1f19692db07c19e24da07c8",
@@ -11,8 +11,8 @@
     "q1.mjs": "0896b2350d18840eb8444ed4038eea6e34b3f00f5567e539611b4b10f2351e66",
     "zerosum.mjs": "f116520e6f65a098ed9a3a5f2376c47b48dfe3d611c6a6876fa1cff7ca06201a",
     "tools/local.mjs": "157582d59b14b6411b60f260f7c987e1805da6c57771a37455dc18eecf1bfdbc",
-    "tools/setup.mjs": "7007c694116af564390201775c70fb016ef7b60d2ca5fd59afa8c6b5881c16da",
+    "tools/setup.mjs": "6878fa4bd9da2e43a5fae6544c89227fe382215ee30ee91f750db1c7728722ab",
     "tools/starter.html": "3a0ee86b0024e1967764de490f0bbaf13ff86605cb8de2675011d4ec78b2f36c",
-    ".well-known/skills/4o2-connect/SKILL.md": "0e2c064264174231b65c191491d908f2b993b4480fa782dd9cf9be01eddc98ec"
+    ".well-known/skills/4o2-connect/SKILL.md": "1e4acfef743eeb1cdc73e38e90aa9ce519733cbecdba174307a67a8528468567"
   }
 }
