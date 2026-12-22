@@ -7,11 +7,24 @@ node setup.mjs ask "Write a four-word title." "The river froze before sunrise."
 node setup.mjs init note.html
 ```
 
-Shared text needs no account or installation. The gateway uses healthy cyclic capacity from OpenCode Go, Groq and Google before any funded OpenAI fallback. A refusal can send the same text to another provider. When slots fill, public network groups served least recently go first. Several callers can share one group.
+Shared text needs no account or installation. The approved credit window uses ahead=1. For equal-expiry elastic slots at the default tier, ahead=1 gives OpenCode Go → Groq → OpenAI → Google. With ahead=0 or no credit row, the order is OpenCode Go → Groq → Google → OpenAI. Unavailable routes drop out. Only opted-in cyclic refusals (429 or 503 before output) can pass text to another provider. A cash attempt is final. When slots fill, public network groups served least recently go first. Several callers can share one group.
 
 With a private grant, use `ask(task, input, { token })` from a trusted host. A priority call dispatches once at most. The text receipt shows retired slots in `retired`. A pre-dispatch 429 spends nothing and creates no receipt. A refused dispatch still retires one slot. Keep tokens out of shipped games and pages. Capacity is best effort, with no guaranteed throughput for resale.
 
 Use `FOURO2_TOKEN` for private CLI calls. The public text limit is 65,536 UTF-8 bytes including the JSON pair. Public output defaults to 2,048 tokens with a 2 MiB SSE cap. Keep the original input if a request fails.
+
+## Hand off a task check
+
+Save [title.task.json](https://4o2.org/tools/title.task.json) beside the CLI. The file pins a synthetic task, input, numeric tier, JSON and output byte bounds, example reply and `keep-input` fallback. Edit those fields for your template. Run `node setup.mjs verify title.task.json` offline to replay success, refusal, a missing end marker and an explicit length cutoff through the SDK. Commit the reviewed file and the printed SHA-256 in your release instructions. Share the exact CLI version or its independently reviewed digest too.
+
+Downstream, use the maintainer’s digest. For the unchanged example run one of these commands.
+
+```sh
+node setup.mjs verify title.task.json --sha256 32d1aace6b56764bdea1914ab41f1b471d02d6e8d9212b6e195891d0674672eb
+node setup.mjs verify title.task.json --sha256 32d1aace6b56764bdea1914ab41f1b471d02d6e8d9212b6e195891d0674672eb --base https://4o2.org
+```
+
+Replace the origin with your ejected host for the same check. Only `--base` after a valid pin sends one anonymous request. This can consume provider capacity. Review the synthetic content first. No environment destination or token is inherited. Failures exit nonzero with no automatic retry. Success checks the outgoing tier, stream completion and final UTF-8 byte bound. Model quality, provider token counts and your app’s own fallback need separate checks. A digest authenticates nothing without a trusted source.
 
 ## Google AI Studio
 
@@ -29,7 +42,7 @@ const { outputText } = await title(note)
 
 ## Self-host text
 
-Run `node setup.mjs eject` (installed CLI `create-4o2 eject`). Host the generated `worker.mjs` on your own Worker. Set the server secret `API_KEY`, a model ID in `MODEL`, a full HTTPS OpenAI-compatible chat completions URL in `UPSTREAM`, and the exact browser origin in `APP_ORIGIN`. The upstream must support streaming and `max_completion_tokens`. Add access controls and spending limits before opening traffic. Origin checks alone cannot authenticate callers.
+Run `node setup.mjs eject` (installed CLI `create-4o2 eject`). Host the generated `worker.mjs` on your own Worker. Set the server secret `API_KEY`, a model ID in `MODEL`, a full HTTPS OpenAI-compatible chat completions URL in `UPSTREAM`, and the exact browser origin in `APP_ORIGIN`. The upstream must support streaming and `max_completion_tokens`. Bind a dedicated D1 database as `DB`. The Worker creates its attempts table on first use. Set `DAILY_CALLS` to a nonnegative integer (default 100 per UTC day, 0 pauses). Protect the endpoint and set a separate provider spending limit. Origin checks alone cannot authenticate callers.
 
 Use exact origins for `base` and `APP_ORIGIN` (no path or trailing slash). Change one line in service.mjs and rebuild.
 
@@ -37,7 +50,7 @@ Use exact origins for `base` and `APP_ORIGIN` (no path or trailing slash). Chang
 const base = "https://api.example"
 ```
 
-For an existing SDK call use `ask(task, input, { base })`. The handler serves anonymous V2 text SSE. It has no shared-pool grants, deduplication or receipts. Keep tokens off this route.
+For an existing SDK call use `ask(task, input, { base })`. Keep the same 64 KiB JSON limit, tiers 512/1024/2048/4096/5120 (default 2048) and 2 MiB SSE. The SDK generates a new operation ID per call. To identify a logical retry, save `op = operation()` before calling `ask(task, input, { base, tier, op })`. Repeated IDs and exhausted days return 429. A fresh ID can spend again. IDs must be within 60 seconds of server time. The Worker keeps today’s and yesterday’s IDs, pruning older days on the next admission attempt. A failure after admission consumes one call. This anonymous route has no grants or receipt API. Never send provider keys from clients.
 
 ## Direct execution on this computer
 

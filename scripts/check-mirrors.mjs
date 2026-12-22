@@ -36,6 +36,7 @@ export function mirrorDifferences(main = companion()) {
   compare('sdk/local.mjs', pub + 'tools/local.mjs');
   compare('tools/setup.mjs', pub + 'tools/setup.mjs');
   compare('tools/release.json', pub + 'tools/release.json');
+  compare('tools/title.task.json', pub + 'tools/title.task.json');
   compare('tools/starter.html', pub + 'tools/starter.html');
   // Stale generated copies in either tree are release errors, even if equal.
   for (const path of ['dist/midnight-ferry.zip', 'dist/midnight-ferry.zip.sha256'])

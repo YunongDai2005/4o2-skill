@@ -32,7 +32,7 @@ test('release tarball supplies npm provenance and installs both commands in an e
   const manifest = JSON.parse(execFileSync('tar', ['-xOf', archive, 'package/package.json']));
   assert.deepEqual(manifest.repository, repo);
   assert.equal(repo.directory, 'packages/4o2-cli');
-  assert.equal(manifest.version, '2.0.2');
+  assert.equal(manifest.version, '2.0.3');
   assert.equal(manifest.version, JSON.parse(readFileSync('tools/release.json')).version);
   assert.equal(manifest.version, JSON.parse(readFileSync('package.json')).version);
   for (const file of ['README.md', 'SKILL.md']) {

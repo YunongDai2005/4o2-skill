@@ -22,7 +22,7 @@ The SDK sets no timer for shared text. A 12-second app deadline includes queuing
 
 ## Terminal
 
-Use Node 22+. Run `npx create-4o2@2.0.2 ask "Title" "A boat at dusk."` or save https://4o2.org/tools/setup.mjs in a fresh directory. Check https://4o2.org/tools/release.json when downloading modules.
+Use Node 22+. Run `npx create-4o2@2.0.3 ask "Title" "A boat at dusk."` or save https://4o2.org/tools/setup.mjs in a fresh directory. Check https://4o2.org/tools/release.json when downloading modules.
 
 ```sh
 node setup.mjs init note.html
@@ -33,7 +33,7 @@ Preview https://4o2.org/tools/starter.html or save https://4o2.org/tools/note as
 
 ## HTTP and receipts
 
-POST https://4o2.org/v2/invoke/text with a JSON pair of nonblank strings `[task,input]` up to 65,536 UTF-8 bytes including JSON. Read SSE `choices[0].delta.content` to `[DONE]`. Reject empty results, errors and `finish_reason: "length"`. Eligible shared refusals (429 or 503) can advance to another provider.
+POST https://4o2.org/v2/invoke/text with a JSON pair of nonblank strings `[task,input]` up to 65,536 UTF-8 bytes including JSON. Read SSE `choices[0].delta.content` to `[DONE]`. Reject empty results, errors and `finish_reason: "length"`. For equal-expiry elastic slots at the default tier, ahead=1 gives OpenCode Go → Groq → OpenAI → Google. With ahead=0 or no credit row, the order is OpenCode Go → Groq → Google → OpenAI. Only eligible cyclic refusals (429 or 503) can advance to another provider.
 
 Public text defaults to 2,048 output tokens including reasoning. Choose 512, 1024, 2048, 4096 or 5120 via `ask(task, input, { tier: 4096 })` or `[task,input,4096]`. The last two skip Groq. The seven-day maintenance log includes plaintext Origin, a salted IP hash and usage metadata. The whole upstream stream must fit in 2,097,152 bytes, including framing. A completed receipt describes transport. Discard the preview if `ask` throws, including `Truncated`.
 
@@ -87,7 +87,9 @@ Manual `drive(code)` from https://4o2.org/drive.mjs stays in memory. Only offer 
 
 `node setup.mjs studio` writes `title(note, { signal, onText })`. Remove browser keys, the Google client and Vite key injection. Revoke exposed keys, remove old bundles and inspect rebuilt files. See https://4o2.org/docs#studio.
 
-`node setup.mjs eject` writes a self-hosted text Worker. Set server secrets and limits before use. Use exact origins for `base` and `APP_ORIGIN` (no trailing slash). Rebuild. Grants and receipts stay on the original host. See https://4o2.org/docs#eject.
+`node setup.mjs verify title.task.json --sha256 DIGEST` checks the reviewed task offline. Only append `--base ORIGIN` for an authorized live check. See https://4o2.org/docs#verify.
+
+`node setup.mjs eject` writes a self-hosted text Worker. Bind a dedicated D1 as `DB`, set `API_KEY`, `MODEL`, `UPSTREAM` and protect access. The same public tiers and byte limits apply. Duplicate operations and excess calls return 429. `DAILY_CALLS` defaults to 100 per UTC day. Use exact origins for `base` and `APP_ORIGIN` (no trailing slash). Rebuild. Grants and receipts stay on the original host. See https://4o2.org/docs#eject.
 
 ## Optional imports
 

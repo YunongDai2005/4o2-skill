@@ -1,0 +1,9 @@
+{
+  "task": "Write a short title for this observation.",
+  "input": "The river froze before sunrise.",
+  "tier": 512,
+  "maxInputBytes": 256,
+  "maxOutputBytes": 120,
+  "reply": "Ice Before Dawn",
+  "fallback": "keep-input"
+}
