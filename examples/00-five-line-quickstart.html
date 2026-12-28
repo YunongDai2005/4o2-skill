@@ -2,29 +2,78 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Checklist · 4O2</title>
+<title>Checklist · 4O2 example</title>
 <style>
 body{max-width:34rem;margin:8vh auto;padding:1.2rem;color:#292724;background:#f8f6f1;font:1rem/1.5 system-ui}
 h1,output{font:400 2.2rem/1.2 Georgia,serif;letter-spacing:-.03em}
-textarea,output{display:block;width:100%;box-sizing:border-box;margin:.6rem 0 1rem;font:1.2rem/1.45 Georgia,serif;letter-spacing:normal;color:inherit}
-textarea{padding:.8rem;border:1px solid #655f5b;background:transparent;resize:vertical}
+output{display:block;width:100%;box-sizing:border-box;margin:.6rem 0 1rem;font:1.2rem/1.45 Georgia,serif;letter-spacing:normal;color:inherit}
+textarea{display:block;box-sizing:border-box;width:100%;margin:.6rem 0 1rem;padding:.2rem 0;font:1.2rem/1.4 Georgia,serif;resize:vertical;color:inherit;background:none;border:0;border-bottom:1px solid #cdc6bf;field-sizing:content;min-height:2.4rem}
 button{font:inherit;padding:.7rem 1.2rem;background:#292724;color:#f8f6f1;cursor:pointer;border:0}
 button:disabled{opacity:.65}
 p,a{color:#655f5b;font-size:.9rem}
 output{overflow-wrap:anywhere;white-space:pre-wrap}
+a,button[data-scope]{color:#514360;text-decoration:underline;text-underline-offset:.25em}
+button[data-scope]{padding:0;background:none;white-space:nowrap}
+button[data-scope][aria-pressed=true]::after{content:" on"}
 </style>
 <h1>Make a checklist</h1>
 <main>
 <label for="draft">Rough note</label>
-<textarea id="draft" rows="3" maxlength="4096">Friday at 8 bring 2 mugs to the west pier. Check the tide first.</textarea>
+<textarea id="draft" rows="1" maxlength="4096">Friday at 8 bring 2 mugs to the west pier. Check the tide first.</textarea>
 <button id="tidy">Make checklist</button>
 <button id="stop-tidy" hidden>Stop</button>
-<p class="hint">Multiple providers may receive your note.</p>
+<p class="hint">Sends to providers. <button id="scope" type="button" data-scope aria-pressed="false">13–17 mode</button><span data-consent></span> · <a href="https://4o2.org/terms">Terms</a> · <a href="https://4o2.org/privacy">Privacy</a><span id="scope-status"></span></p>
 <output id="result" for="draft"></output>
 </main>
-<a href="https://4o2.org/docs">4O2 guide</a>
-<script>(()=>{function E(){return Date.now()+"."+crypto.randomUUID()}function T(e,i){let t=new URL(e);if(!/^[a-z][a-z0-9_-]{0,47}$/.test(i)||t.origin!==e||!/^https:\/\/|^http:\/\/(127\.0\.0\.1|\[::1\]|localhost)(:|$)/.test(e))throw Error("Invalid target");return e+"/v2/"}async function y(e,i,t,c,{base:l="https://4o2.org",token:u,signal:p,op:a,channel:f,mode:s,type:r,credit:n}){let o={};u&&(o.Authorization="Bearer "+u),r&&(o["Content-Type"]=r),t==="POST"&&(a??=E()),a&&(o["Idempotency-Key"]=a),f&&(o["X-4O2-Channel"]=f),s&&(o["X-4O2-Mode"]=s),n!==void 0&&(o["X-4O2-Credit"]=String(n));let d={method:t,headers:o,body:c,signal:p,duplex:"half",redirect:"error",credentials:"omit",referrerPolicy:"no-referrer"},h=await fetch(T(l,i)+e+"/"+i,d).catch(m=>{throw a&&m instanceof Error&&Object.assign(m,{op:a}),m});if(!h.ok)throw await h.body?.cancel(),Object.assign(Error("4O2 "+h.status),{status:h.status,op:a});return e==="invoke"?h:h.json()}var w=(e,i,t={})=>y("invoke",e,"POST",i,t);async function g(e,i){let t=e.headers.get("content-type")?.startsWith("application/x-ndjson"),c="",l="",u="",p=!1,a=0;function f(r){if(p)throw Error("Invalid stream");if(!t&&r.trim()==="[DONE]"){p=!0;return}let n=JSON.parse(r);if(n.error)throw Error("Invalid stream");let o=n.choices?.[0],d=t?n.message?.content:o?.delta?.content;if(typeof d=="string"&&d&&(u+=d,i?.(d)),(t?n.done_reason:o?.finish_reason)==="length")throw Error("Truncated");t&&n.done===!0&&(p=!0)}function s(r){t?r.trim()&&f(r):r.startsWith("data:")?l+=r.slice(5)+`
-`:!r&&l&&(f(l),l="")}if(await e.body?.pipeThrough(new TransformStream({transform(r,n){if((a+=r.byteLength)>2097152)throw Error("Invalid stream");n.enqueue(r)}})).pipeThrough(new TextDecoderStream("utf-8",{fatal:!0})).pipeTo(new WritableStream({write(r){c+=r;let n=c.split(/\r\n|\r|\n/);c=n.pop()??"",r.endsWith("\r")&&(c=n.pop()+"\r");for(let o of n)s(o)}})),s(c.trimEnd()),s(""),!p||!u.trim())throw Error("Incomplete text stream");return u}async function x(e,i,{tier:t,onText:c,send:l=w,name:u="text",...p}={}){if(t!==void 0&&![512,1024,2048,4096,5120].includes(t))throw RangeError("Invalid output tier");let a=await l(u,JSON.stringify(t===void 0?[e,i]:[e,i,t]),{...p,type:"application/json"}),f=a.headers.get("x-4o2-operation");try{return{outputText:await g(a,c),op:f}}catch(s){throw f&&s instanceof Error&&Object.assign(s,{op:f}),s}}globalThis.O4O2={ask:x};})();
+<script>(()=>{function y(){return Date.now()+"."+crypto.randomUUID()}function m(t,o){throw o&&t instanceof Error&&(t.op=o),t}async function g(t,o,e,f,{base:a="https://4o2.org",token:c,signal:d,op:l,channel:h,mode:p,type:r,credit:i}){if(!/^[a-z][a-z0-9_-]{0,47}$/.test(o)||new URL(a).origin!==a||!/^https:|^http:\/\/(127\.0\.0\.1|\[::1\]|localhost)(:|$)/.test(a))throw Error("Invalid");e==="POST"&&(l??=y());let s={};c&&(s.Authorization="Bearer "+c),r&&(s["Content-Type"]=r),l&&(s["Idempotency-Key"]=l),h&&(s["X-4O2-Channel"]=h),p&&(s["X-4O2-Mode"]=p),i!==void 0&&(s["X-4O2-Credit"]=""+i);let n=await fetch(a+"/v2/"+t+"/"+o,{method:e,headers:s,body:f,signal:d,duplex:"half",redirect:"error",credentials:"omit",referrerPolicy:"no-referrer"}).catch(u=>m(u,l));if(!n.ok)throw await n.body?.cancel(),Object.assign(Error("4O2 "+n.status),{status:n.status,op:l});return t==="invoke"?n:n.json()}var w=(t,o,e={})=>g("invoke",t,"POST",o,e);async function E(t,o){let e=t.headers.get("content-type")?.startsWith("application/x-ndjson"),f="",a="",c="",d=!1,l=0,h=new TextDecoder(void 0,{fatal:!0});function p(r){if(e){if(!r.trim())return}else{if(r.startsWith("data:")&&(a+=r.slice(5)+`
+`),r||!a)return;r=a,a=""}if(d)throw Error("Invalid stream");if(!e&&r.trim()==="[DONE]"){d=!0;return}let i=JSON.parse(r),s=i.choices?.[0],n=e?i.message?.content:s?.delta?.content;if(i.error)throw Error("Invalid stream");if(n&&typeof n=="string"&&(c+=n,o?.(n)),(e?i.done_reason:s?.finish_reason)==="length")throw Error("Truncated");e&&i.done===!0&&(d=!0)}if(await t.body?.pipeTo(new WritableStream({write(r){if((l+=r.byteLength)>2097152)throw Error("Invalid stream");let i=(f+h.decode(r,{stream:!0})).split(/\r\n|\r(?!$)|\n/);f=i.pop(),i.forEach(p)}})),p((f+h.decode()).trimEnd()),p(""),!d||!c.trim())throw Error("Incomplete text stream");return c}async function x(t,o,{tier:e,mode:f="",style:a,cache:c,...d}={}){if(![void 0,512,1024,2048,4096,5120].includes(e))throw RangeError();let l=JSON.stringify(e?[t,o,e]:[t,o]);if(a&&(f+="/"+a),c&&!Object.keys(d).length){let u=f+l;return c.get(u)??c.set(u,x(t,o,{mode:f,tier:e}).finally(()=>c.delete(u))).get(u)}let{send:h,name:p="text",onText:r,...i}={send:w,...d},s=await h(p,l,{...i,mode:f,type:"application/json"}),n=s.headers.get("x-4o2-operation");return{outputText:await E(s,r).catch(u=>m(u,n)),op:n}}x.defaults={tier:2048,mode:"",style:"",cache:!1};globalThis.O4O2={ask:x};})();
+</script><script>// One preference per origin. Locked downloads never depend on storage.
+function mountScope() {
+  const field = document.getElementById('scope');
+  const status = document.getElementById('scope-status');
+  const key = '4o2:restricted';
+  let local, current;
+  function sync() {
+    let value = local;
+    if (field.disabled) value = 'restricted';
+    if (value === undefined) {
+      try { value = localStorage.getItem(key) ? 'restricted' : ''; }
+      catch { value = 'restricted'; local = value; }
+    }
+    field.value = value;
+    for (const button of document.querySelectorAll('button[data-scope]')) {
+      button.setAttribute('aria-pressed', String(!!value));
+    }
+    for (const hint of document.querySelectorAll('[data-consent]')) {
+      hint.textContent = value ? ' · Guardian consent required' : '';
+    }
+    status.textContent = field.disabled ? ' Locked.' : local === undefined ? '' : ' This tab only.';
+    if (current !== value) {
+      current = value;
+      window.dispatchEvent(new Event('scopechange'));
+    }
+    return current;
+  }
+  function save(value) {
+    try {
+      if (value) localStorage.setItem(key, '1');
+      else localStorage.removeItem(key);
+      local = undefined;
+    } catch { local = value; }
+    sync();
+  }
+  field.onchange = () => save(field.value);
+  document.addEventListener('click', event => {
+    if (event.target.matches('button[data-scope]') && !field.disabled)
+      save(current ? '' : 'restricted');
+  });
+  addEventListener('storage', e => { if (!e.key || e.key === key) sync(); });
+  addEventListener('pageshow', sync);
+  addEventListener('DOMContentLoaded', sync);
+  sync();
+  return sync;
+}
+const modelScope = mountScope();
 </script>
 <script>
 const input = document.querySelector('#draft');
@@ -32,6 +81,7 @@ const result = document.querySelector('#result');
 const button = document.querySelector('#tidy');
 const stopButton = document.querySelector('#stop-tidy');
 let job;
+addEventListener('scopechange', () => { if (job) stopButton.click(); });
 stopButton.onclick = () => {
   job?.abort();
   result.textContent = 'Stopped. Your note may already have reached a provider.';
@@ -39,7 +89,7 @@ stopButton.onclick = () => {
 input.oninput = () => { job?.abort(); result.textContent = ''; };
 button.onclick = async () => {
   if (!input.value.trim()) return input.focus();
-  const task = 'Turn the note into a short checklist. Keep all names and numbers.';
+  const task = 'Turn the note into a short checklist. Keep the quantities and times.';
   if (new Blob([JSON.stringify([task,input.value])]).size > 65536)
     return result.textContent = 'Shorten the note to fit 65,536 UTF-8 bytes including the instruction and JSON.';
   button.disabled = true;
@@ -49,7 +99,7 @@ button.onclick = async () => {
   let reply = '';
   try {
     const { outputText } = await O4O2.ask(task,input.value,{
-      signal: job.signal,
+      mode: modelScope(), signal: job.signal,
       onText: piece => { if (!job.signal.aborted) result.textContent = 'Preview · ' + (reply += piece); }
     });
     if (!job.signal.aborted) result.textContent = outputText;

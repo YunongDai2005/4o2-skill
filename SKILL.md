@@ -1,102 +1,52 @@
 ---
 name: 4o2-connect
-description: Add text or a private file action to a tool or game. Use shared text, a local engine or an optional Drive bridge.
+description: Add a bounded text action to existing JavaScript or TypeScript apps, servers, games, extensions and agent workflows using the SDK or HTTP.
 ---
 
-# Connect one action
+# Add a call to an existing action
 
-Start with synthetic data. Keep instructions, validation and state in the app. Get consent before sharing input. Several providers can receive the same text. Keep the draft editable and label written fallbacks.
-
-## Browser
-
-Use HTTPS or loopback. Allow the module in script-src and the API in connect-src.
+Find the action in the project. Keep its interface, framework, state and tests. Add one bounded `ask()` call from a local `4o2.mjs` or `create-4o2/sdk`, or use `POST https://4o2.org/v2/invoke/text` directly. Do not scaffold HTML or install the CLI unless asked. No shared account, key or task registration is required. Test with synthetic input. Never send drafts or run live checks without permission.
 
 ```js
-const { ask } = await import("https://4o2.org/4o2.mjs")
-const { outputText, op } = await ask("Write a title.", "A boat at dusk.")
-```
+import { ask } from "./4o2.mjs"
 
-Shared text needs no account or key. For offline loading, embed https://4o2.org/4o2.js and call `O4O2.ask` on click. For each turn create `const job = new AbortController()`. Pass `{ signal: job.signal, onText: showPreview }` to `ask`. Render previews as plain text. On Stop or edit call `job.abort()`, clear the preview and ignore late results. Only use the final `outputText` after validation. Keep content out of logs. Let game code decide outcomes.
-
-The SDK sets no timer for shared text. A 12-second app deadline includes queuing, provider switches and streaming. Give slower tasks a Stop button. Cancellation can follow dispatch.
-
-## Terminal
-
-Use Node 22+. Run `npx create-4o2@2.0.3 ask "Title" "A boat at dusk."` or save https://4o2.org/tools/setup.mjs in a fresh directory. Check https://4o2.org/tools/release.json when downloading modules.
-
-```sh
-node setup.mjs init note.html
-node setup.mjs ask "Title" "A boat at dusk."
-```
-
-Preview https://4o2.org/tools/starter.html or save https://4o2.org/tools/note as note.html. Compare the download with the tools/starter.html hash. The file opens offline. Clicking sends the note to the shared pool. Report the destination, exit status and what actually ran.
-
-## HTTP and receipts
-
-POST https://4o2.org/v2/invoke/text with a JSON pair of nonblank strings `[task,input]` up to 65,536 UTF-8 bytes including JSON. Read SSE `choices[0].delta.content` to `[DONE]`. Reject empty results, errors and `finish_reason: "length"`. For equal-expiry elastic slots at the default tier, ahead=1 gives OpenCode Go → Groq → OpenAI → Google. With ahead=0 or no credit row, the order is OpenCode Go → Groq → Google → OpenAI. Only eligible cyclic refusals (429 or 503) can advance to another provider.
-
-Public text defaults to 2,048 output tokens including reasoning. Choose 512, 1024, 2048, 4096 or 5120 via `ask(task, input, { tier: 4096 })` or `[task,input,4096]`. The last two skip Groq. The seven-day maintenance log includes plaintext Origin, a salted IP hash and usage metadata. The whole upstream stream must fit in 2,097,152 bytes, including framing. A completed receipt describes transport. Discard the preview if `ask` throws, including `Truncated`.
-
-For priority, pass `{ token }` to `ask` on a trusted server. A dispatch retires one slot even on refusal. A pre-dispatch 429 creates no receipt. Keep grants out of clients, logs and URLs.
-
-For raw HTTP save `Date.now()+"."+crypto.randomUUID()` immediately before POST (within 60 s of server time even after queuing). Send it as `Idempotency-Key`. A shared 429 can follow dispatch and omit `X-4O2-Operation`. Reuse the key and authorization on `GET /v2/receipt/text`. In the SDK check `error.op`. An ID can precede admission. Read `state`, `cost` and `retired` (cyclic slots). For an unexpected 400 check the device clock and pair. A 409 can mean duplicate. Never replay automatically.
-
-## Private files
-
-Get the origin, route name, format and grant from the operator. Use a server environment. POST raw data to `/v2/invoke/NAME` with `Authorization: Bearer TOKEN`. Or save https://4o2.org/bytes.mjs beside a server module.
-
-```js
-import { invoke, operation, receipt } from "./bytes.mjs"
-export async function transfer(name, body, destination, options, saveID) {
-  const op = operation()
-  await saveID(op)
-  const response = await invoke(name, body, { ...options, op })
-  await response.body.pipeTo(destination)
-  return receipt(name, op, options)
+export function run(task, input) {
+  return ask(task, input, { mode: "restricted" })
 }
 ```
 
-Pass `{ base, token, type, signal }`, a WritableStream and a durable ID writer. Discard partial output. For private file budgets use `fund`, `balance` and `close` from the full SDK with the same base and token. Pass the channel on invokes. Each call reserves its ceiling unless you pass `mode: "online"` to charge by usage. A busy close returns 409. Close again after settlement.
+Adapt the existing function. The app chooses the task. Each request contains one task and one input. The host keeps history, tool permissions, game rules and further steps. Headless agents can use an authorized tool call. For UI actions, send deliberately, never on render or every edit.
 
-## Local
+Only send approved public, non-personal text. Several providers may receive and retain both fields. Keep text out of logs, generated files and telemetry. See [Terms](https://4o2.org/terms) and [Privacy](https://4o2.org/privacy).
 
-Save https://4o2.org/tools/local.mjs beside setup.mjs. Save this as an owner-only POSIX file named engine.json. Use a trusted HTTP loopback engine. Choose an installed model. Check its logging and network policy.
+Standard is for adults (18+). Ages 13–17 need prior guardian consent and Restricted. No shared calls under 13. Lock every mixed-age path, retry and export to Restricted. Only OpenCode Go and eligible OpenAI can answer. A Groq or Gemini selection stops with 429. Stop if permission or a compatible gateway is unavailable. Never switch to Standard or replay automatically.
 
-```json
-{"kind":"ollama","url":"http://127.0.0.1:11434","model":"qwen2.5:7b","trusted":true,"owner":true}
+## HTTP contract
+
+```http
+POST https://4o2.org/v2/invoke/text
+Content-Type: application/json
+X-4O2-Mode: restricted
+
+["Summarize the change.","The last train now leaves at nine."]
 ```
 
-```sh
-chmod 600 engine.json
-node setup.mjs --direct engine.json ask "Title" < note.txt
-```
+Standard callers can omit the mode header. Use two nonblank strings in `[task,input]`. Keep the whole JSON body within 65,536 UTF-8 bytes. Anonymous shared calls default to 2,048 output tokens including reasoning. An optional numeric third item selects 512, 1024, 2048, 4096 or 5120. Priority, private text and local bindings require a pair. Pass only needed options because spreading `ask.defaults` adds a tier.
 
-For an OpenAI-compatible base use `openai-compat`. For an exact byte endpoint use `raw` with `invoke bytes`. Node exports include `readPrivate`, `nodeLocal`, `askLocal`, `pipeLocal`, `engineGate` and `mountV2`. Direct calls stay local and need no Drive.
+Require HTTP success and `text/event-stream`. Decode UTF-8 incrementally and join data lines per SSE event. Accumulate `choices[0].delta.content`. Require `[DONE]`, clean EOF and nonblank text. Cap the stream at 2,097,152 bytes (2 MiB) including framing. Reject malformed events, errors, incomplete streams and `finish_reason: "length"`.
 
-## Optional Drive
+For receipts, save an `Idempotency-Key` before POST. Use a 13-digit Unix millisecond timestamp, a dot and a lowercase UUID v4 within 60 seconds of server time at admission. A 400 may indicate shape or clock, 413 size, 409 a duplicate. A 429 or cancellation can follow dispatch. An ID can precede admission. Check `error.op` if available and reuse the key, original origin and authorization on `GET /v2/receipt/text`. A receipt describes transfer only.
 
-Build 4o2-drive 2.0.0 from source (v2.0.0). Start `4o2-drive serve --confirm` with a trusted model. With Drive running on PATH under the same OS account, use `node setup.mjs --local ask "Title" < note.txt`.
+## Host integration
 
-For browsers, serve HTTPS or loopback. Use https://4o2.org/link.mjs on an allowed origin. On click, call `const send = await attach("", { confirm: digits => comparison.textContent = digits })` with a visible comparison element. Compare the origin and digits before pressing Return in Drive. On a separate click read the saved link with `const send = await restore()` and stop if falsy. Reload after restarting Drive. Pair again after revocation. An undefined sender selects shared text. Use `ask(task, input, { send })` or `open({task,device:send})` for link+duplex. Use `forget()` here or `4o2-drive rotate-token` for all links.
+Use the matching package subpath or keep [4o2.mjs](https://4o2.org/4o2.mjs), [4o2.d.mts](https://4o2.org/4o2.d.mts) and the [MIT license](https://4o2.org/LICENSE.txt) together. Check [v2.0.4 hashes](https://4o2.org/tools/release.json) and gateway support before relying on Restricted. Hosted URLs can change. Bundle locally in [extensions](https://4o2.org/docs#extensions). Keep browser code out of server-only actions.
 
-For another device configure a private IPv4 address with `--lan-ip`, `--wt-bind` and the exact site with `--allow-origin`. Use `4o2-drive invite --origin https://app.example`. Pass the one-use invite privately to `attach(invite)` within two minutes. Requires pinned WebTransport, UDP and browser permission.
+Pass a fresh AbortSignal as `signal`. Set the host deadline. Cancel on edit or disposal. Show `onText` fragments only as plain preview text. Validate the final `outputText`, discard stale results and keep the original state on failure. `op` may be null. A custom sender must enforce mode, destination and cancellation and throw on non-success HTTP responses.
 
-Manual `drive(code)` from https://4o2.org/drive.mjs stays in memory. Only offer `hybrid(send, task, input, { allowCloud: true })` for an approved text turn. Only a local pre-execution 429 permits a switch.
+Use existing tests for success, refusal, missing end, truncation, cancellation, stale results and domain validation. Report the runtime, route and checks actually run. Keep shared grants and private file credentials on trusted servers. See [priority](https://4o2.org/docs#priority), [files and budgets](https://4o2.org/docs#files) and [settlement](https://4o2.org/docs#settlement).
 
-## Change hosts
+## Optional paths
 
-`node setup.mjs studio` writes `title(note, { signal, onText })`. Remove browser keys, the Google client and Vite key injection. Revoke exposed keys, remove old bundles and inspect rebuilt files. See https://4o2.org/docs#studio.
-
-`node setup.mjs verify title.task.json --sha256 DIGEST` checks the reviewed task offline. Only append `--base ORIGIN` for an authorized live check. See https://4o2.org/docs#verify.
-
-`node setup.mjs eject` writes a self-hosted text Worker. Bind a dedicated D1 as `DB`, set `API_KEY`, `MODEL`, `UPSTREAM` and protect access. The same public tiers and byte limits apply. Duplicate operations and excess calls return 429. `DAILY_CALLS` defaults to 100 per UTC day. Use exact origins for `base` and `APP_ORIGIN` (no trailing slash). Rebuild. Grants and receipts stay on the original host. See https://4o2.org/docs#eject.
-
-## Optional imports
-
-[4O2 Take](https://parts.4o2.org/v2/) builds a local action and lists its permissions.
-
-- https://4o2.org/zerosum.mjs for local matching or slot exchange.
-- https://4o2.org/prefix.mjs for stream receipts.
-- https://4o2.org/q1.mjs for group spending bounds.
-
-Authenticate paid work and keep balances in one transactional store. Guide https://4o2.org/docs and privacy https://4o2.org/privacy. Contact contact@4o2.org.
+- [Local engine](https://4o2.org/docs#local) needs no Drive. For [Drive](https://4o2.org/docs#drive), if `restore()` throws or returns `undefined`, stop and reconnect. Never pass a missing sender to `ask` or omit it to retry. Omitting `send` selects shared text. Only an explicitly approved public text turn with a local pre-execution busy refusal may use a shared alternative. Preserve the original restriction.
+- [Terminal](https://4o2.org/docs#terminal) uses `FOURO2_MODE=restricted` for restricted shared calls and exports. Keep partial output separate until exit code zero. [Offline CI checks](https://4o2.org/docs#verify) are optional. A vector digest cannot authenticate the CLI.
+- [Eject](https://4o2.org/docs#eject) produces a single-provider Worker for adults only. It rejects Restricted before admission. Standard style hints leave provider settings unchanged. No grants or receipts. Require access controls, private server credentials and a spending limit.

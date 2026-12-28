@@ -6,12 +6,13 @@ var _pending := false
 var _callback: JavaScriptObject
 
 
-func ask(question: String) -> void:
-	if question.strip_edges().is_empty():
+func ask(cue: String) -> void:
+	if cue.strip_edges().is_empty() or cue.length() > 512:
+		completed.emit({"ok": false})
 		return
 	var window := _begin("run4O2")
 	if window != null:
-		window.run4O2(question, _callback)
+		window.run4O2(cue, _callback)
 
 
 func _begin(method: String) -> JavaScriptObject:

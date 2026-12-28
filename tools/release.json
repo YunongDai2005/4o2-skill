@@ -1,19 +1,21 @@
 {
-  "version": "2.0.3",
+  "version": "2.0.4",
   "sha256": {
-    "4o2.mjs": "e273dbe579e26dd80947f28a0797da26969f771ebd663c3c9a557f1db83c0fcc",
-    "4o2.js": "0cf513fc6bd8dba58d1fe0e3fdda3f15022fd463e1f19692db07c19e24da07c8",
+    "4o2.mjs": "17f0501ef093c1c2a009b161531ba5ff2f1dacc687587c1e2fb55cb5a8260cca",
+    "4o2.d.mts": "ce230253411e3a22e48d4ea326b6f4ba0201a0c88a45fcd77ce9af39ccece903",
+    "LICENSE.txt": "3334acef212557f4320418a43bbec7f12c83cb8f0b642f75b6d5e4cce6f5a2a3",
+    "4o2.js": "9f95e57b461edec3eedf74717e7af9306b10d349e0cd4203b036b040c1ae1666",
     "player.mjs": "71c214aeeb1f8dc17835c5c2e2d3340ef7f56bd738d9e6357a696e9bc96d7d14",
-    "bytes.mjs": "fe8bd8321c0a700e83837936c91f3f50de00dee51e2ef1a33769d538eee43ca2",
-    "drive.mjs": "27fbd85e700a95305f2f9f262ff3b5dafe117ce24e2599c2f974091217c15f2c",
+    "bytes.mjs": "f040e71b4ebc7a00961f58a2a5faae20171efef6c47804939fc01a5b0eaaf387",
+    "drive.mjs": "f95db4e1bdf0d90fdb1981a4c707fd230fda6b7ddb46b0dfee87aa88d294568b",
     "link.mjs": "ccff9dcf211dab9a51f8fb760becf247ddda317c2072714d0c6a9bc372e3c579",
     "prefix.mjs": "2d4fd2c3e7c1af749cdde172e8c61c8b650c7978180604e3c8375cb0212848cc",
     "q1.mjs": "0896b2350d18840eb8444ed4038eea6e34b3f00f5567e539611b4b10f2351e66",
     "zerosum.mjs": "f116520e6f65a098ed9a3a5f2376c47b48dfe3d611c6a6876fa1cff7ca06201a",
-    "tools/local.mjs": "157582d59b14b6411b60f260f7c987e1805da6c57771a37455dc18eecf1bfdbc",
-    "tools/setup.mjs": "5bb763f663109fdea38d2050ba61e2ecadf2b6dd6120d6e0a606c3917ea00dae",
+    "tools/local.mjs": "d594e0f4f8e086f9e9accdfdbedf6bec49cff09932e5366cbacb40e4eb6b62b0",
+    "tools/setup.mjs": "880389610ae71c88f2fdc0acc95dd85360c86dd75bb422f3b41858fb76080725",
     "tools/title.task.json": "32d1aace6b56764bdea1914ab41f1b471d02d6e8d9212b6e195891d0674672eb",
-    "tools/starter.html": "3a0ee86b0024e1967764de490f0bbaf13ff86605cb8de2675011d4ec78b2f36c",
-    ".well-known/skills/4o2-connect/SKILL.md": "e3da6501ed436d3c92c0749b309294880fc64effc2ac49cbd0dbbb39f63fc517"
+    "tools/starter.html": "a3d3ace1a021aeae0e1c819d626f990e3a4e0eb66f975ce052ccd744aef3ff92",
+    ".well-known/skills/4o2-connect/SKILL.md": "b773225a0d244da54f67c56efeb901f749105e198d2174a27f2d3952b15bc5e3"
   }
 }
