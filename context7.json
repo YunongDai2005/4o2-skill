@@ -9,6 +9,7 @@
     "Standard (18+) is the default. Omit mode and the mode header to keep all four providers eligible. Ages 13–17 require prior guardian consent and mode: \"restricted\". No shared calls under 13. In mixed-age apps without an 18+ gate, lock all shared calls, retries and exports to Restricted. Stop if permission or gateway support is missing. Never downgrade or replay automatically. See https://4o2.org/terms.",
     "ask.defaults = { tier: 2048, mode: \"\", style: \"\", cache: false } describes the defaults. Pass only needed options. An explicit tier adds a third item for anonymous shared text only.",
     "For direct HTTP send JSON [task, input] within 65,536 UTF-8 bytes. Set X-4O2-Mode: restricted for Restricted. Require success, a valid text/event-stream within 2 MiB, nonblank text, [DONE] and clean EOF. Reject errors and truncation.",
-    "Set a deadline, cancel stale work and validate final outputText before use. Keep the original on failure. If Drive restore fails or returns undefined, stop and reconnect. Omitting send selects shared text."
+    "Set a deadline, cancel stale work and validate final outputText before use. Keep the original on failure. If Drive restore fails or returns undefined, stop and reconnect. Omitting send selects shared text.",
+    "Only when asked to self-host, use 4o2 eject for an adult or organization account holder’s personal or team gateway. Run worker.mjs on Node, over LAN HTTPS, in Docker or on Cloudflare Workers with D1. Call ask(task, input, { base }) with the gateway origin. Keep provider keys on the server and never switch destinations automatically."
   ]
 }

@@ -13,10 +13,11 @@ import { invoke } from '../sdk/bytes.mjs';
 import { drive, hybrid } from '../sdk/drive.mjs';
 
 const read = file => readFileSync(file, 'utf8');
-test('v2.0.4 release hashes cover the SDK, tools and agent skill', () => {
+test('v2.0.5 release hashes cover the SDK, tools and agent skill', () => {
   const { version, sha256 } = JSON.parse(read('tools/release.json'));
   const lock = JSON.parse(read('package-lock.json'));
-  assert.equal(version, '2.0.4');
+  assert.equal(version, '2.0.5');
+  assert.ok(read('README.md').includes(`create-4o2@${version}`));
   for (const manifest of [lock, lock.packages[''], JSON.parse(read('package.json')), JSON.parse(read('packages/4o2-cli/package.json'))])
     assert.equal(manifest.version, version);
   for (const file of ['4o2.mjs', '4o2.d.mts', 'LICENSE.txt', 'player.mjs']) assert.ok(sha256[file], file);
@@ -53,6 +54,14 @@ test('public guidance covers embedding, HTTP and Restricted calls', () => {
   for (const doc of [read('README.md'), read('SKILL.md'), [context.description, ...context.rules].join(' ')]) {
     for (const item of ['create-4o2/sdk', '4o2.d.mts', 'POST https://4o2.org/v2/invoke/text',
       'mode: "restricted"', 'X-4O2-Mode: restricted', 'guardian consent', 'https://4o2.org/terms'])
+      assert.ok(doc.includes(item), item);
+  }
+});
+
+test('optional gateway guidance uses the same SDK on Node and Workers', () => {
+  const context = JSON.parse(read('context7.json'));
+  for (const doc of [read('README.md'), read('packages/4o2-cli/README.md'), context.rules.join(' ')]) {
+    for (const item of ['4o2 eject', 'worker.mjs', 'Node', 'Docker', 'Cloudflare Workers', 'ask(task, input, { base })'])
       assert.ok(doc.includes(item), item);
   }
 });
