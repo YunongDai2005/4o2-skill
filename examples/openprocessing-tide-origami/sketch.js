@@ -1,5 +1,6 @@
 // Load in p5.js. The app validates parameters before drawing.
-const SDK_URL = "https://4o2.org/4o2.js";
+// Standard (18+). For a Restricted build, use Object.freeze({ mode: "restricted" }).
+const SCOPE = Object.freeze({});
 const TASK = "Return one JSON object for an abstract drawing. Include palette (indigo, moss, ember or rain), integer foldSymmetry (4-12), integer waveCadence (1-6), strokeWeight (0.5-1.7), driftSpeed (0.3-1.4) and title (four English words, spaces only).";
 // p5 binds these unused sensor listeners before setup(), even in restricted embeds.
 const embeddingPolicy = document.permissionsPolicy ?? document.featurePolicy;
@@ -19,10 +20,10 @@ const palettes = {
 const foldTitles = ["Paper Wings", "Brass Teeth", "Sea Glass", "Lantern Light"];
 const titlePattern = /^[A-Za-z]+( [A-Za-z]+){3}$/;
 
-let canvas, grain, chips = [], artwork, loadingSDK;
+let canvas, grain, chips = [], artwork, request;
 let currentChoice = 0, foldChoice = 0, keyboardChip = -1;
 let status = "Local study";
-let pending = false, retryAt = 0;
+let retryAt = 0;
 let reducedMotion;
 
 // OpenProcessing supplies setup/draw. The standalone page uses native canvas.
@@ -34,7 +35,15 @@ function setup() {
   reducedMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
   if (standalone) {
     canvas = { elt: document.createElement("canvas") };
-    document.body.append(canvas.elt);
+    document.querySelector("main").append(canvas.elt);
+    const button = document.querySelector("#vary");
+    if (SCOPE.mode === "restricted") {
+      document.querySelector("#scope").textContent = "Restricted. Ages 13–17 need prior guardian consent.";
+    }
+    if (globalThis.O4O2?.ask) {
+      button.disabled = false;
+      button.onclick = () => requestVariation(globalThis.O4O2.ask);
+    }
     canvas.elt.width = w;
     canvas.elt.height = h;
     addEventListener("resize", windowResized);
@@ -99,7 +108,7 @@ function draw() {
     ctx.font = font;
     ctx.fillText(s,x,y,width - 2*margin);
   }
-  text(navigator.onLine ? "ONLINE CHOICES GO TO 4O2" : "OFFLINE",margin,27);
+  text(navigator.onLine ? "CHOOSE A CURRENT AND A FOLD" : "OFFLINE",margin,27);
   text("Tide × Origami",margin,narrow ? 69 : 82,(narrow ? 35 : 50)+"px Georgia","#242b2c");
   chips = [];
   function row(label,words,choice,x,y) {
@@ -129,7 +138,6 @@ function draw() {
   drawRelief(ctx,margin,panelY,width-2*margin,panelH);
   text(artwork.title,margin,panelY+panelH+32,(narrow ? 22 : 29)+"px Georgia","#242b2c");
   text(status,margin,panelY+panelH+53);
-  if (navigator.onLine) text("Multiple providers may receive both settings.",margin,panelY+panelH+69);
 }
 
 function drawRelief(ctx,x,y,w,h) {
@@ -214,7 +222,7 @@ function setArtwork(next, note) {
   status = note;
   canvas.elt.setAttribute("aria-label",
     `Tide and Origami. Current ${currents[currentChoice]}, fold ${folds[foldChoice]}. ` +
-    `${artwork.title}. ${status}. Use arrows. Online, Enter can send both choices to multiple providers via 4O2.`);
+    `${artwork.title}. ${status}. Use arrows and Enter to change the drawing locally.`);
   if (reducedMotion) standalone ? draw() : redraw();
 }
 
@@ -241,7 +249,7 @@ function chooseByKeyboard(event) {
   if (Object.hasOwn(directions, event.key)) {
     event.preventDefault();
     keyboardChip = keyboardChip < 0 ? currentChoice : (keyboardChip + directions[event.key] + chips.length) % chips.length;
-    canvas.elt.setAttribute("aria-label", `Choose ${[...currents, ...folds][keyboardChip]}. Online, Enter can send both choices to multiple providers via 4O2.`);
+    canvas.elt.setAttribute("aria-label", `Choose ${[...currents, ...folds][keyboardChip]}. Enter changes the drawing locally.`);
     if (reducedMotion) standalone ? draw() : redraw();
   } else if ((event.key === "Enter" || event.key === " ") && keyboardChip >= 0) {
     event.preventDefault();
@@ -249,36 +257,10 @@ function chooseByKeyboard(event) {
   }
 }
 
-function loadSDK() {
-  if (globalThis.O4O2) return Promise.resolve(globalThis.O4O2);
-  loadingSDK ??= new Promise((resolve, reject) => {
-    const script = document.createElement("script");
-    script.src = SDK_URL;
-    const timer = setTimeout(() => {
-      script.remove();
-      reject(new Error("SDK timed out"));
-    }, 5000);
-    script.onload = () => {
-      clearTimeout(timer);
-      globalThis.O4O2 ? resolve(globalThis.O4O2) : reject(new Error("SDK unavailable"));
-    };
-    script.onerror = () => {
-      clearTimeout(timer);
-      script.remove();
-      reject(new Error("SDK unavailable"));
-    };
-    document.head.append(script);
-  }).catch(error => {
-    loadingSDK = undefined;
-    throw error;
-  });
-  return loadingSDK;
-}
-
-function readParameters(result) {
-  const data = JSON.parse(result.outputText);
+function readParameters(outputText) {
+  const data = JSON.parse(outputText);
   const inRange = (value, min, max) => Number.isFinite(value) && value >= min && value <= max;
-  if (!data || typeof data !== "object" || !Object.hasOwn(palettes, data.palette) ||
+  if (!data || typeof data !== "object" || typeof data.palette !== "string" || !Object.hasOwn(palettes, data.palette) ||
       !Number.isInteger(data.foldSymmetry) || !inRange(data.foldSymmetry, 4, 12) ||
       !Number.isInteger(data.waveCadence) || !inRange(data.waveCadence, 1, 6) ||
       !inRange(data.strokeWeight, 0.5, 1.7) || !inRange(data.driftSpeed, 0.3, 1.4) ||
@@ -288,38 +270,41 @@ function readParameters(result) {
   return data;
 }
 
-async function choose(index) {
-  if (pending) return;
+function choose(index) {
+  request?.abort();
+  request = undefined;
   if (index < currents.length) currentChoice = index;
   else foldChoice = index - currents.length;
-  const local = localStudy();
-  if (Date.now() < retryAt) {
-    setArtwork(local, "fallback · 429 · Pool busy");
-    return;
-  }
-  if (navigator.onLine === false) {
-    setArtwork(local, "fallback · Offline");
-    return;
-  }
+  setArtwork(localStudy(), "Local study");
+}
 
-  pending = true;
+async function requestVariation(ask, { mode } = SCOPE) {
+  if (mode !== undefined && mode !== "restricted") throw new TypeError("Invalid sketch mode");
+  if (request) return;
+  const local = localStudy();
+  if (navigator.onLine === false) return setArtwork(local, "Offline · Local study");
+  if (Date.now() < retryAt) return setArtwork(local, "Request declined · Local study");
+
+  const job = new AbortController();
+  request = job;
   setArtwork(local, "Asking 4O2…");
   const input = JSON.stringify({ current: currents[currentChoice], fold: folds[foldChoice] });
   try {
-    const sdk = await loadSDK();
-    const result = await sdk.ask(TASK, input, { signal: AbortSignal.timeout(15000) });
-    setArtwork(readParameters(result), "Shared pool");
+    const { outputText } = await ask(TASK, input, {
+      ...(mode ? { mode } : {}),
+      signal: AbortSignal.any([job.signal, AbortSignal.timeout(15000)])
+    });
+    if (request === job) setArtwork(readParameters(outputText), "Shared variation");
   } catch (error) {
+    if (request !== job) return;
     if (error?.status === 429) {
       retryAt = Date.now() + 1000 * (error.retryAfterSeconds ?? 60);
-      setArtwork(local, "fallback · 429 · Pool busy");
-    } else if (error?.status === 413) {
-      setArtwork(local, "fallback · 413 · Input too large");
+      setArtwork(local, "Request declined · Local study");
     } else {
-      setArtwork(local, "fallback · Local study");
+      setArtwork(local, "Local study");
     }
   } finally {
-    pending = false;
+    if (request === job) request = undefined;
   }
 }
 

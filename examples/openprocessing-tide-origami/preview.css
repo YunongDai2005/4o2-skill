@@ -12,3 +12,37 @@ canvas:focus-visible {
   outline: 2px solid #a54e32;
   outline-offset: -2px;
 }
+
+footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .75rem 1.25rem;
+  max-width: 944px;
+  margin: 0 auto 2rem;
+  padding: 0 20px;
+  font: .9rem/1.45 system-ui, sans-serif;
+  color: #494337;
+}
+
+footer p {
+  flex: 1 1 22rem;
+  margin: 0;
+}
+
+footer a { color: inherit; }
+
+button {
+  background: #253b3d;
+  color: #fff7e8;
+  border: none;
+  border-radius: 1.5rem;
+  padding: .65rem 1rem;
+  font: inherit;
+  cursor: pointer;
+}
+
+button:disabled {
+  opacity: .55;
+  cursor: default;
+}

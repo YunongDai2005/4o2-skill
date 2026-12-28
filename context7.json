@@ -1,11 +1,14 @@
 {
   "$schema": "https://context7.com/schema/context7.json",
-  "projectTitle": "4O2 V2",
-  "description": "Ask the shared pool, call a running local engine directly, or link an optional desktop bridge.",
-  "folders": ["skills/4o2-connect", "examples", "packages/4o2-cli"],
+  "projectTitle": "4O2 Connect",
+  "description": "Embed one bounded ask() call in an existing app, framework, game, extension or agent tool. Any streaming HTTP client can POST https://4o2.org/v2/invoke/text.",
+  "folders": ["skills/4o2-connect", "sdk", "examples"],
   "rules": [
-    "Use ask for text. Pass a File or stream to invoke for a private binary service.",
-    "Keep operator tokens on the server. A Drive pairing belongs to its user.",
-    "Preserve the draft and request consent before a cloud fallback."
+    "Keep the host interface, state, permissions and tests. Import ask from ./4o2.mjs beside ./4o2.d.mts and LICENSE.txt, or from create-4o2/sdk. Examples are optional. Do not generate HTML or install a CLI unless asked.",
+    "Send one nonblank task and input on a deliberate action or authorized tool call. Only send approved public, non-personal text. Multiple providers may retain it. Keep credentials server-side. Use synthetic tests and ask before live checks.",
+    "Standard (18+) is the default. Omit mode and the mode header to keep all four providers eligible. Ages 13–17 require prior guardian consent and mode: \"restricted\". No shared calls under 13. In mixed-age apps without an 18+ gate, lock all shared calls, retries and exports to Restricted. Stop if permission or gateway support is missing. Never downgrade or replay automatically. See https://4o2.org/terms.",
+    "ask.defaults = { tier: 2048, mode: \"\", style: \"\", cache: false } describes the defaults. Pass only needed options. An explicit tier adds a third item for anonymous shared text only.",
+    "For direct HTTP send JSON [task, input] within 65,536 UTF-8 bytes. Set X-4O2-Mode: restricted for Restricted. Require success, a valid text/event-stream within 2 MiB, nonblank text, [DONE] and clean EOF. Reject errors and truncation.",
+    "Set a deadline, cancel stale work and validate final outputText before use. Keep the original on failure. If Drive restore fails or returns undefined, stop and reconnect. Omitting send selects shared text."
   ]
 }
