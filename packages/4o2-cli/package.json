@@ -1,6 +1,6 @@
 {
   "name": "create-4o2",
-  "version": "2.0.4",
+  "version": "2.0.5",
   "keywords": ["text", "sdk", "typescript", "keyless-ai", "ollama", "webtransport", "godot", "unity", "static-site"],
   "description": "Add a bounded text call to an existing app with the JavaScript SDK or CLI.",
   "homepage": "https://4o2.org/docs",

@@ -2,7 +2,7 @@
 
 Add one short reply to an action your project already has. Call `ask()` in your app, game, extension or agent tool, or use [`POST https://4o2.org/v2/invoke/text`](#direct-http). Shared text needs no account or API key.
 
-Keep [4o2.mjs](sdk/4o2.mjs), its TypeScript declarations [4o2.d.mts](sdk/4o2.d.mts) and [license](sdk/LICENSE.txt) beside your module. If you use npm, install `create-4o2@2.0.4` and import `ask` from `"create-4o2/sdk"` instead.
+Keep [4o2.mjs](sdk/4o2.mjs), its TypeScript declarations [4o2.d.mts](sdk/4o2.d.mts) and [license](sdk/LICENSE.txt) beside your module. If you use npm, install `create-4o2@2.0.5` and import `ask` from `"create-4o2/sdk"` instead.
 
 ```js
 import { ask } from "./4o2.mjs"
@@ -32,7 +32,7 @@ Stop if permission is missing or withdrawn, or the gateway cannot enforce the mo
 - For a [coding agent](skills/4o2-connect/SKILL.md), adapt the authorized tool function. Keep history, permissions and next steps in the host. Test with synthetic input. Ask before sending drafts or running a live check.
 - Treat `onText` as a preview. Validate the final `outputText` against your own rules before changing state. The operation ID `op` can be null.
 
-The v2.0.4 reference values are `ask.defaults = { tier: 2048, mode: "", style: "", cache: false }`. Pass only the options you need. Spreading the defaults adds a third item to the request. Only anonymous shared text accepts an explicit tier. The default budget of 2,048 output tokens includes reasoning.
+The v2.0.5 reference values are `ask.defaults = { tier: 2048, mode: "", style: "", cache: false }`. Pass only the options you need. Spreading the defaults adds a third item to the request. Only anonymous shared text accepts an explicit tier. The default budget of 2,048 output tokens includes reasoning.
 
 ## Direct HTTP
 
@@ -56,6 +56,8 @@ Require HTTP success and `text/event-stream`. Decode UTF-8 incrementally, join e
 - [Game dialogue](examples/game-engines/) and [p5.js](examples/openprocessing-tide-origami/) keep the game and drawing local.
 - [Feedback tags](examples/github-pages-text-classifier/), [field log](examples/local-first-delegation/) and [checklist](examples/00-five-line-quickstart.html) show how to keep manual edits.
 - [CLI guide](packages/4o2-cli/README.md) · [setup.mjs](tools/setup.mjs) · [starter.html](tools/starter.html) · [4O2 Take](https://parts.4o2.org/v2/)
+
+Adult or organization account holders can use [`4o2 eject`](packages/4o2-cli/README.md#self-host-text) to host a personal or team gateway with their own provider account. Run the same `worker.mjs` on Node, over LAN HTTPS, in Docker or on Cloudflare Workers with D1. Set `base` to the gateway origin and call `ask(task, input, { base })`. Keep provider keys on the server.
 
 ## Verify the release
 

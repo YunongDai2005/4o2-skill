@@ -1,5 +1,5 @@
 {
-  "version": "2.0.4",
+  "version": "2.0.5",
   "sha256": {
     "4o2.mjs": "17f0501ef093c1c2a009b161531ba5ff2f1dacc687587c1e2fb55cb5a8260cca",
     "4o2.d.mts": "ce230253411e3a22e48d4ea326b6f4ba0201a0c88a45fcd77ce9af39ccece903",
@@ -13,9 +13,9 @@
     "q1.mjs": "0896b2350d18840eb8444ed4038eea6e34b3f00f5567e539611b4b10f2351e66",
     "zerosum.mjs": "f116520e6f65a098ed9a3a5f2376c47b48dfe3d611c6a6876fa1cff7ca06201a",
     "tools/local.mjs": "d594e0f4f8e086f9e9accdfdbedf6bec49cff09932e5366cbacb40e4eb6b62b0",
-    "tools/setup.mjs": "880389610ae71c88f2fdc0acc95dd85360c86dd75bb422f3b41858fb76080725",
+    "tools/setup.mjs": "cc923f12fc7709a59b62d0833333bd020423d07bce435c1473c71c1efbd97bb8",
     "tools/title.task.json": "32d1aace6b56764bdea1914ab41f1b471d02d6e8d9212b6e195891d0674672eb",
     "tools/starter.html": "a3d3ace1a021aeae0e1c819d626f990e3a4e0eb66f975ce052ccd744aef3ff92",
-    ".well-known/skills/4o2-connect/SKILL.md": "c3c31193d6d3e21c0e613218e17265265ba711c91220a8c3296476367d5cc482"
+    ".well-known/skills/4o2-connect/SKILL.md": "2fd215a996ad063a480c0b4b490fdb33c7905f6082bf4c7d056d2c31dc138db8"
   }
 }

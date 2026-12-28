@@ -32,13 +32,13 @@ test('pack-cli verifies the checkout and installs both commands and the typed SD
   }).trim();
   assert.throws(() => pack('different-' + slug), /Check the 4o2-skill release repository/);
   const archive = pack(slug);
-  assert.equal(archive, join(dir, 'create-4o2-2.0.4.tgz'));
+  assert.equal(archive, join(dir, 'create-4o2-2.0.5.tgz'));
   const manifest = JSON.parse(execFileSync('tar', ['-xOf', archive, 'package/package.json']));
   const source = JSON.parse(readFileSync('packages/4o2-cli/package.json'));
   assert.deepEqual(manifest, { ...source, repository: repo });
   assert.equal(repo.directory, 'packages/4o2-cli');
   assert.equal(manifest.name, 'create-4o2');
-  assert.equal(manifest.version, '2.0.4');
+  assert.equal(manifest.version, '2.0.5');
   assert.equal(manifest.version, JSON.parse(readFileSync('tools/release.json')).version);
   assert.equal(manifest.version, JSON.parse(readFileSync('package.json')).version);
   assert.deepEqual(manifest.exports['./sdk'], { types: './sdk/4o2.d.mts', import: './sdk/4o2.mjs' });
@@ -64,6 +64,13 @@ test('pack-cli verifies the checkout and installs both commands and the typed SD
   run('4o2', 'eject');
   assert.doesNotMatch(readFileSync(join(cwd,'service.mjs'),'utf8'), /GEMINI_API_KEY|@google/);
   assert.match(readFileSync(join(cwd,'worker.mjs'),'utf8'), /invoke\/text/);
+  execFileSync(process.execPath, ['--input-type=module', '-e', `
+    import assert from 'node:assert/strict'
+    import worker from './worker.mjs'
+    assert.equal(typeof worker.fetch, 'function')
+    const response = await worker.fetch(new Request('https://gateway.example/v2/invoke/text'), {})
+    assert.equal(response.status, 405)
+  `], opts);
   run('create-4o2', 'init', 'note.html');
   assert.throws(() => run('4o2', 'init', 'note.html'));
   assert.deepEqual(readFileSync(join(cwd, 'note.html')), readFileSync('tools/starter.html'));

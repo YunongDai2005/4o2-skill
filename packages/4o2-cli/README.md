@@ -1,4 +1,4 @@
-# 4O2 v2.0.4 · SDK and terminal
+# 4O2 v2.0.5 · SDK and terminal
 
 Add one bounded text call inside your existing app, framework, game, extension or agent workflow. Use the SDK subpath below, a local [4o2.mjs](https://4o2.org/4o2.mjs) with [4o2.d.mts](https://4o2.org/4o2.d.mts) and its [license](https://4o2.org/LICENSE.txt), or [POST https://4o2.org/v2/invoke/text](https://4o2.org/docs#http) directly. No account, key or page generator is needed.
 
@@ -45,11 +45,45 @@ The pin checks the vector only. Verify the CLI separately. With permission, appe
 
 `4o2 init note.html` writes a Field notes demo. `4o2 studio` writes a standalone title example with `title(input, { signal, onText })`. They use the shared origin regardless of `FOURO2_BASE`, lock Restricted when set at generation and refuse to overwrite files. Neither migrates a project. Keep the existing action, remove unused key injection, revoke exposed keys and inspect rebuilt code and source maps.
 
-## Optional adult self-hosting
+## Self-host text
 
-`4o2 eject` writes a single-provider text Worker for adults only. It rejects Restricted before admission and leaves provider settings unchanged for Standard style hints. Never strip a required restriction to retry. Host the generated `worker.mjs` on your own Worker. Set the server secret `API_KEY`, a model ID in `MODEL`, a full HTTPS OpenAI-compatible chat completions URL in `UPSTREAM`, and the exact browser origin in `APP_ORIGIN`. The upstream must support streaming and `max_completion_tokens`. Bind a dedicated D1 database as `DB`. The Worker creates its attempts table on first use. Set `DAILY_CALLS` to a nonnegative integer (default 100 per UTC day, 0 pauses). Protect the endpoint and set a separate provider spending limit. Origin checks alone cannot authenticate callers.
+`4o2 eject` writes one dependency-free `worker.mjs` for a personal or team gateway. Use your own provider account and budget. This service is for adult or organization account holders. It rejects `restricted`, `online`, `hold` and unknown modes before admission. Standard style hints leave provider settings unchanged. Never remove a required restriction to retry.
 
-Use exact origins for `base` and `APP_ORIGIN` without a trailing slash or path. Use `ask(task, input, { base })` for this adult service. It has the same text and SSE limits. A duplicate operation or exhausted day returns 429. A fresh ID can spend again. Save `operation()` immediately before sending if needed. IDs must be within 60 seconds of server time. The Worker keeps today’s and yesterday’s IDs. A failure after admission counts. This route has no grants or receipt API.
+### On this computer
+
+Use Node 22+ with built-in SQLite (22.13+ without flags). Replace the model and full HTTPS chat completions URL. The provider must support streaming, `max_completion_tokens` and `store: false`. Review its retention policy separately.
+
+```sh
+4o2 eject
+export MODEL=your-model
+export UPSTREAM=https://provider.example/chat/completions
+export APP_ORIGIN=http://localhost:5173
+node worker.mjs
+```
+
+Enter the provider key at the hidden terminal prompt. The gateway keeps it in process memory. For unattended use, supply `API_KEY` as a server secret. Never pass keys as arguments. The listener defaults to `HOST=127.0.0.1` and `PORT=8787`. Use the exact address printed at startup. Set `APP_ORIGIN` to the browser app’s origin, without a path or trailing slash. Omit it for server-only use. Requests carrying an Origin then fail.
+
+```js
+const base = "http://127.0.0.1:8787"
+const reply = await ask(task, input, { base })
+```
+
+Use your existing SDK. No pairing or extra client files. For a trusted team server, set a long random `ACCESS_TOKEN` on the gateway and use `ask(task, input, { base, token })` with that separate secret. Keep it out of browser bundles. The CLI equivalents are `FOURO2_BASE` and `FOURO2_TOKEN`. For a new approved public call to `https://4o2.org`, omit both options or unset both variables. Never retry on a different destination automatically.
+
+### LAN, Docker or Cloudflare
+
+- For native HTTPS set `TLS_CERT` and `TLS_KEY` to PEM file paths and choose `HOST` and `PORT`. Clients must trust the certificate. Set `PUBLIC_ORIGIN` to the exact external HTTPS origin if the name or port differs. This is required for wildcard listeners. The gateway checks the Host header.
+- For Docker, run `node worker.mjs` in a Node image. Mount the file and certificates read-only, set `HOST=0.0.0.0`, supply `PUBLIC_ORIGIN` and publish only the intended TLS port. Use server secrets and a private volume for `DB_FILE`.
+- For a trusted TLS proxy on the same machine, set `TRUST_PROXY=1` and `PUBLIC_ORIGIN`. Keep the listener on loopback. Only loopback peers are accepted in this mode. Preserve the external Host header. Forwarding headers do not set the expected host.
+- On Cloudflare Workers deploy the same file as a module. Bind a dedicated D1 database as `DB`, set `MODEL`, `UPSTREAM` and any browser `APP_ORIGIN`, and store `API_KEY` and optional `ACCESS_TOKEN` as secrets. No Node compatibility flag is needed.
+
+Control access and set an independent provider spending limit. Origin checks cannot authenticate callers. Without a token, anyone who can reach the host outside a browser can spend its budget.
+
+### Limits and retries
+
+`DAILY_CALLS` defaults to 100 per UTC day across one ledger. Set 0 to pause. Node uses in-memory SQLite unless you set `DB_FILE` to a dedicated persistent path. Restarting an in-memory server resets both the counter and duplicate protection. D1 and SQLite initialize their own tables. Keep one ledger for callers sharing a ceiling.
+
+The gateway accepts the same text pair and optional tiers. Allow 15 seconds for 64 KiB of JSON and 120 seconds for 2 MiB of SSE. The SDK supplies an operation ID within 60 seconds of the server clock. The ledger retains today’s and yesterday’s IDs and UTC days. A failed dispatch counts. A duplicate or exhausted budget returns 429. A fresh ID can spend again. This endpoint has no shared grants or receipts.
 
 ## Direct execution on this computer
 
