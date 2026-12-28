@@ -9,7 +9,6 @@ import { ask } from "./4o2.mjs"
 
 export async function hint(cue, signal) {
   const { outputText } = await ask("Give the player one subtle hint.", cue, {
-    mode: "restricted",
     signal: AbortSignal.any([signal, AbortSignal.timeout(8000)])
   })
   const line = outputText.trim()
@@ -17,13 +16,15 @@ export async function hint(cue, signal) {
 }
 ```
 
+Standard (18+) is the default. Omitting the mode keeps all four providers eligible. For ages 13–17 with prior guardian consent or mixed-age apps without an 18+ gate, use `{ mode: "restricted" }` alongside the signal or send `X-4O2-Mode: restricted` over HTTP. Lock every shared call, retry and export to Restricted. No shared calls under 13. [Terms](https://4o2.org/terms)
+
 Call `hint("The key is under the cat.", controller.signal)` when the player asks. Use a fresh `AbortController` and cancel on a scene change. Show the finished line as plain text. If the call fails, returns `null` or arrives too late, keep the written hint.
 
 ## What leaves the app
 
 Send only approved, public, non-personal text. Several providers may receive and retain both the task and input. Keep drafts out of logs and credentials on the server. [Privacy](https://4o2.org/privacy)
 
-Standard is for adults (18+). Ages 13–17 need prior guardian consent and `mode: "restricted"`. No shared calls under 13. In mixed-age apps, lock every shared call, retry and export to Restricted. Stop if permission is missing or withdrawn, or the gateway cannot enforce the mode. A 429 can follow dispatch. Never retry automatically or switch to Standard. [Terms](https://4o2.org/terms)
+Stop if permission is missing or withdrawn, or the gateway cannot enforce the mode. A 429 can follow dispatch. Never retry automatically or downgrade a Restricted call.
 
 ## Fit the call to your project
 
@@ -40,12 +41,13 @@ Use the same action from a native game or any client that can read an event stre
 ```http
 POST https://4o2.org/v2/invoke/text
 Content-Type: application/json
-X-4O2-Mode: restricted
 
 ["Give the player one subtle hint.","The key is under the cat."]
 ```
 
-Send two nonblank strings in `[task, input]`. Keep the entire JSON body within 65,536 UTF-8 bytes. Adults using Standard can omit the mode header.
+Standard (18+) omits the mode header. For ages 13–17 with prior guardian consent or mixed-age apps without an 18+ gate, add `X-4O2-Mode: restricted`, equivalent to `{ mode: "restricted" }` in the SDK.
+
+Send two nonblank strings in `[task, input]`. Keep the entire JSON body within 65,536 UTF-8 bytes.
 
 Require HTTP success and `text/event-stream`. Decode UTF-8 incrementally, join each event’s data lines and collect `choices[0].delta.content`. Accept nonblank text only after `[DONE]` and clean EOF. Reject errors, malformed events, `finish_reason: "length"` and streams over 2 MiB including framing. [HTTP and receipts](https://4o2.org/docs#http)
 

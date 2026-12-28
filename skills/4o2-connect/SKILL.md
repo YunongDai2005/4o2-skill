@@ -11,7 +11,7 @@ Find the action in the project. Keep its interface, framework, state and tests. 
 import { ask } from "./4o2.mjs"
 
 export function run(task, input) {
-  return ask(task, input, { mode: "restricted" })
+  return ask(task, input)
 }
 ```
 
@@ -19,19 +19,18 @@ Adapt the existing function. The app chooses the task. Each request contains one
 
 Only send approved public, non-personal text. Several providers may receive and retain both fields. Keep text out of logs, generated files and telemetry. See [Terms](https://4o2.org/terms) and [Privacy](https://4o2.org/privacy).
 
-Standard is for adults (18+). Ages 13–17 need prior guardian consent and Restricted. No shared calls under 13. Lock every mixed-age path, retry and export to Restricted. Only OpenCode Go and eligible OpenAI can answer. A Groq or Gemini selection stops with 429. Stop if permission or a compatible gateway is unavailable. Never switch to Standard or replay automatically.
+Standard (18+) is the default. It omits the mode header and keeps all four providers eligible. For ages 13–17 with prior guardian consent or mixed-age apps without an 18+ gate, use `ask(task, input, { mode: "restricted" })` or send `X-4O2-Mode: restricted`. Keep Restricted on every shared call, retry and export. No shared calls under 13. Restricted allows only OpenCode Go and eligible OpenAI. A Groq or Gemini selection stops with 429. Stop on missing consent or an unsupported gateway. Never downgrade or replay automatically.
 
 ## HTTP contract
 
 ```http
 POST https://4o2.org/v2/invoke/text
 Content-Type: application/json
-X-4O2-Mode: restricted
 
 ["Summarize the change.","The last train now leaves at nine."]
 ```
 
-Standard callers can omit the mode header. Use two nonblank strings in `[task,input]`. Keep the whole JSON body within 65,536 UTF-8 bytes. Anonymous shared calls default to 2,048 output tokens including reasoning. An optional numeric third item selects 512, 1024, 2048, 4096 or 5120. Priority, private text and local bindings require a pair. Pass only needed options because spreading `ask.defaults` adds a tier.
+Use two nonblank strings in `[task,input]`. Keep the whole JSON body within 65,536 UTF-8 bytes. Anonymous shared calls default to 2,048 output tokens including reasoning. An optional numeric third item selects 512, 1024, 2048, 4096 or 5120. Priority, private text and local bindings require a pair. Pass only needed options because spreading `ask.defaults` adds a tier.
 
 Require HTTP success and `text/event-stream`. Decode UTF-8 incrementally and join data lines per SSE event. Accumulate `choices[0].delta.content`. Require `[DONE]`, clean EOF and nonblank text. Cap the stream at 2,097,152 bytes (2 MiB) including framing. Reject malformed events, errors, incomplete streams and `finish_reason: "length"`.
 

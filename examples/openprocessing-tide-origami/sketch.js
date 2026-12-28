@@ -1,4 +1,6 @@
 // Load in p5.js. The app validates parameters before drawing.
+// Standard (18+). For a Restricted build, use Object.freeze({ mode: "restricted" }).
+const SCOPE = Object.freeze({});
 const TASK = "Return one JSON object for an abstract drawing. Include palette (indigo, moss, ember or rain), integer foldSymmetry (4-12), integer waveCadence (1-6), strokeWeight (0.5-1.7), driftSpeed (0.3-1.4) and title (four English words, spaces only).";
 // p5 binds these unused sensor listeners before setup(), even in restricted embeds.
 const embeddingPolicy = document.permissionsPolicy ?? document.featurePolicy;
@@ -35,6 +37,9 @@ function setup() {
     canvas = { elt: document.createElement("canvas") };
     document.querySelector("main").append(canvas.elt);
     const button = document.querySelector("#vary");
+    if (SCOPE.mode === "restricted") {
+      document.querySelector("#scope").textContent = "Restricted. Ages 13–17 need prior guardian consent.";
+    }
     if (globalThis.O4O2?.ask) {
       button.disabled = false;
       button.onclick = () => requestVariation(globalThis.O4O2.ask);
@@ -273,7 +278,8 @@ function choose(index) {
   setArtwork(localStudy(), "Local study");
 }
 
-async function requestVariation(ask) {
+async function requestVariation(ask, { mode } = SCOPE) {
+  if (mode !== undefined && mode !== "restricted") throw new TypeError("Invalid sketch mode");
   if (request) return;
   const local = localStudy();
   if (navigator.onLine === false) return setArtwork(local, "Offline · Local study");
@@ -285,7 +291,7 @@ async function requestVariation(ask) {
   const input = JSON.stringify({ current: currents[currentChoice], fold: folds[foldChoice] });
   try {
     const { outputText } = await ask(TASK, input, {
-      mode: "restricted",
+      ...(mode ? { mode } : {}),
       signal: AbortSignal.any([job.signal, AbortSignal.timeout(15000)])
     });
     if (request === job) setArtwork(readParameters(outputText), "Shared variation");

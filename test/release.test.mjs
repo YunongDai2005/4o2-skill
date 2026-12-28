@@ -31,6 +31,23 @@ test('v2.0.4 release hashes cover the SDK, tools and agent skill', () => {
   assert.deepEqual(ask.defaults, { tier: 2048, mode: '', style: '', cache: false });
 });
 
+test('primary snippets use Standard and document Restricted separately', () => {
+  for (const file of ['README.md', 'SKILL.md', 'packages/4o2-cli/README.md']) {
+    const doc = read(file);
+    const js = doc.match(/```js\n([\s\S]*?)```/)[1];
+    assert.match(js, /ask\(/);
+    assert.doesNotMatch(js, /\bmode\s*:/);
+    if (file !== 'packages/4o2-cli/README.md') {
+      const http = doc.match(/```http\n([\s\S]*?)```/)[1];
+      assert.match(http, /^POST https:\/\/4o2\.org\/v2\/invoke\/text/);
+      assert.doesNotMatch(http, /X-4O2-Mode/i);
+    }
+    assert.ok(doc.includes('Standard (18+)'));
+    assert.ok(doc.includes('{ mode: "restricted" }'));
+    assert.ok(doc.includes('X-4O2-Mode: restricted'));
+  }
+});
+
 test('public guidance covers embedding, HTTP and Restricted calls', () => {
   const context = JSON.parse(read('context7.json'));
   for (const doc of [read('README.md'), read('SKILL.md'), [context.description, ...context.rules].join(' ')]) {
@@ -114,11 +131,12 @@ test('the Unity bridge and export shell return one reviewed line or a local fall
   library.O4O2_Run('Scene', 'unpaired');
   assert.deepEqual(calls.shift(), ['Scene', 'On4O2Result', { ok: false }]);
   const requests = [];
-  library.run4O2 = game(async (task, cue, options) => {
+  const ask = async (task, cue, options) => {
     requests.push(options);
     if (cue === 'busy') throw Object.assign(Error(), { status: 429 });
     return { outputText: cue };
-  });
+  };
+  library.run4O2 = game(ask);
   for (const [cue, expected] of [['moon', { ok: true, line: 'moon' }], ['x'.repeat(121), { ok: false }],
     ['busy', { ok: false }], [' ', { ok: false }]]) {
     library.O4O2_Run('Scene', cue);
@@ -126,7 +144,11 @@ test('the Unity bridge and export shell return one reviewed line or a local fall
     assert.deepEqual(calls.shift(), ['Scene', 'On4O2Result', expected]);
   }
   assert.equal(requests.length, 3);
-  assert.ok(requests.every(({ mode, signal }) => mode === 'restricted' && signal instanceof AbortSignal));
+  assert.ok(requests.every(options => !Object.hasOwn(options, 'mode') && options.signal instanceof AbortSignal));
+  await game(ask, { mode: 'restricted' })('moon', json => assert.equal(JSON.parse(json).ok, true));
+  assert.equal(requests.at(-1).mode, 'restricted');
+  assert.ok(requests.at(-1).signal instanceof AbortSignal);
+  assert.throws(() => game(ask, { mode: 'unknown' }), TypeError);
   assert.equal(calls.length, 0);
 });
 
@@ -146,8 +168,10 @@ test('sketch keeps edits local and ignores invalid, stale and offline variations
   await sketch.requestVariation(ask);
   assert.equal(sketch.state().artwork.title, parameters.title);
   assert.deepEqual(calls[0].input, { current: 'moss', fold: 'origami' });
-  assert.equal(calls[0].mode, 'restricted');
-  const pending = sketch.requestVariation(ask);
+  assert.equal(Object.hasOwn(calls[0], 'mode'), false);
+  await assert.rejects(sketch.requestVariation(ask, { mode: 'unknown' }), /Invalid sketch mode/);
+  const pending = sketch.requestVariation(ask, { mode: 'restricted' });
+  assert.equal(calls[1].mode, 'restricted');
   sketch.choose(2);
   await pending;
   assert.ok(calls[1].signal.aborted);

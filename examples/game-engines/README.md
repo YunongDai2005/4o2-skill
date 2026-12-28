@@ -13,7 +13,7 @@ import { game } from "./bridge.mjs"
 window.run4O2 = game(ask)
 ```
 
-The bridge calls `ask(task, cue, { mode: "restricted", signal })`. Check permission in the game before calling it. Ages 13–17 need prior guardian consent. No shared calls under 13. Standard is for adults. Keep mixed-age calls and exports locked to Restricted. Stay with the written hint if permission or gateway support is missing. [Terms](https://4o2.org/terms)
+Standard (18+) is the default. The bridge passes only a deadline signal. For ages 13–17 with prior guardian consent or mixed-age games without an 18+ gate, bind `window.run4O2 = game(ask, { mode: "restricted" })` in every export. Check permission before each call. No shared calls under 13. Stay with the written hint if permission or gateway support is missing. [Terms](https://4o2.org/terms)
 
 - **Godot 4** — Attach [the web adapter](godot4_web_4o2.gd) to a node, listen for `completed(result)` and call `ask(cue)`. The result is a dictionary.
 - **Unity WebGL** — Put [the plug-in](unity_webgl_4o2.jslib) in `Assets/Plugins/WebGL`. Declare `[DllImport("__Internal")] static extern void O4O2_Run(string target, string cue);` and parse the JSON in `On4O2Result(string json)` on the named object.
@@ -22,4 +22,4 @@ Allow one request at a time. Use `line` as plain text only when `ok` is true and
 
 ## Native builds
 
-Use [`POST https://4o2.org/v2/invoke/text`](../../README.md#direct-http) with the engine’s streaming HTTP client and `X-4O2-Mode: restricted`. Apply the same checks to the completed line. The web adapters need a browser.
+Use [`POST https://4o2.org/v2/invoke/text`](../../README.md#direct-http) with the engine’s streaming HTTP client. Omit the mode header for Standard (18+). For Restricted, send `X-4O2-Mode: restricted`. Apply the same checks to the completed line. The web adapters need a browser.

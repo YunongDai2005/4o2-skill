@@ -6,11 +6,11 @@ Add one bounded text call inside your existing app, framework, game, extension o
 import { ask } from "create-4o2/sdk"
 
 export function run(task, input) {
-  return ask(task, input, { mode: "restricted" })
+  return ask(task, input)
 }
 ```
 
-Use only approved public, non-personal text. Multiple providers may receive it. Standard is for adults. Ages 13–17 need prior guardian consent. No shared calls under 13. Lock all mixed-age calls, retries and exports to Restricted. For HTTP send `X-4O2-Mode: restricted` with the JSON pair `[task,input]`. Only OpenCode Go and eligible OpenAI can answer. A Groq or Gemini selection stops with 429. Never downgrade or retry automatically. See [Terms](https://4o2.org/terms) and [Privacy](https://4o2.org/privacy).
+Use only approved public, non-personal text. Multiple providers may receive it. Standard (18+) is the default. It omits the mode header and keeps all four providers eligible. For ages 13–17 with prior guardian consent or mixed-age apps without an 18+ gate, use `ask(task, input, { mode: "restricted" })` or send `X-4O2-Mode: restricted`. Keep Restricted on every shared call, retry and export. No shared calls under 13. In Restricted mode, only OpenCode Go and eligible OpenAI can answer. A Groq or Gemini selection stops with 429. Never downgrade or retry automatically. See [Terms](https://4o2.org/terms) and [Privacy](https://4o2.org/privacy).
 
 ## Use the installed commands
 
@@ -18,7 +18,7 @@ Both `4o2` and `create-4o2` run the same CLI with Node 22+. Supply input as an a
 
 ```sh
 4o2 ask "Summarize" "The last train now leaves at nine."
-FOURO2_MODE=restricted 4o2 ask "Summarize" < input.txt
+4o2 ask "Summarize" < input.txt
 ```
 
 Set `FOURO2_MODE=restricted` for every restricted shared `ask`, `invoke text`, live `verify`, `init` and `studio`. Verify that the destination enforces it. Local engines, Drive and eject are separate destinations and cannot use that setting. Stop if a required sender or restriction is unavailable.

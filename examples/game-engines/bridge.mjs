@@ -1,11 +1,12 @@
 // Install in the web export after the host has checked permission to send.
-export function game(ask) {
+export function game(ask, { mode } = {}) {
+  if (mode !== undefined && mode !== "restricted") throw new TypeError("Invalid game mode")
   return async function run4O2(cue, complete) {
     let result = { ok: false }
     try {
       if (typeof cue === "string" && cue.trim() && cue.length <= 512) {
         const { outputText } = await ask("Give one hint as the gatekeeper.", cue, {
-          mode: "restricted",
+          ...(mode ? { mode } : {}),
           signal: AbortSignal.timeout(8000)
         })
         const line = outputText.trim()
